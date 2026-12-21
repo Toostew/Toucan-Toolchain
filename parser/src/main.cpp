@@ -112,18 +112,15 @@ int main(int argc, char* argv[]) {
         SemanticVisitor semantic = SemanticVisitor();
         semantic.functionSignatureCheck(*program);
         semantic.functionBodyCheck(*program);
-        std::cout << "Semantic check done "<<std::endl;
         semantic.printErrors();
         semantic.printWarnings();
 
         DumpVisitor dumpVisitor = DumpVisitor();
         dumpVisitor.visit(*program);
 
-        std::cout << "making stackLayout" << std::endl;
+        std::cout << "running stackLayout" << std::endl;
         StackLayoutVisitor stackLayout = StackLayoutVisitor();
-        std::cout << "stackLayout made" << std::endl;
         stackLayout.layoutStackFrame(*program);
-        std::cout << "stack laid out" << std::endl;
 
         for (const auto& func : program->functions) {
             stackLayout.printStackFrame(*func);
