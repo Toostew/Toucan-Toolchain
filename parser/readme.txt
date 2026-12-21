@@ -25,30 +25,43 @@ Compiler decisions:
 
 
 c++ notes:
-in C++, lvalues are long lived values, think values that are allocated memory, have named variables, etc
-rvalues are temp values, they only exist for a brief moment, usually only to init an lvalue
+    in C++, lvalues are long lived values, think values that are allocated memory, have named variables, etc
+    rvalues are temp values, they only exist for a brief moment, usually only to init an lvalue
 
-int x = 50; <-- x is an lvalue, 50 is an rvalue. x will continue to exist after this, but 50 will not
+    int x = 50; <-- x is an lvalue, 50 is an rvalue. x will continue to exist after this, but 50 will not
 
-std::move() does not actually move anything. Its only job is to perform a compile-time cast that converts
-an lvalue into an rvalue reference (T&&).
+    std::move() does not actually move anything. Its only job is to perform a compile-time cast that converts
+    an lvalue into an rvalue reference (T&&).
 
 Additional compiler notes:
-A target triple is a hyphen-separated string that tells a compiler or build system what platform to compile code for, traditionally arch-vendor-os,
-though modern toolchains often add an ABI. The format is typically:
-• <arch>: CPU architecture (x86_64, aarch64, riscv64, i686).
-• <vendor>: Hardware/ecosystem maker or placeholder (unknown, pc, apple, none).
-• <os>: Operating system or environment (linux, freebsd, none).
-<arch>-<vendor>-<os>, ex: x86_64-unknown-linux
-for gnu's assembler this is additionally appended with the tool name, -as for assembler, -ld, -objdump, etc
+    A target triple is a hyphen-separated string that tells a compiler or build system what platform to compile code for, traditionally arch-vendor-os,
+    though modern toolchains often add an ABI. The format is typically:
+    • <arch>: CPU architecture (x86_64, aarch64, riscv64, i686).
+    • <vendor>: Hardware/ecosystem maker or placeholder (unknown, pc, apple, none).
+    • <os>: Operating system or environment (linux, freebsd, none).
+    <arch>-<vendor>-<os>, ex: x86_64-unknown-linux
+    for gnu's assembler this is additionally appended with the tool name, -as for assembler, -ld, -objdump, etc
 
 -march=rv32i
-specifically tells which instruction set to use, in this case, rv32i. Since it does not include multiplication we'd need to include the M extension so it's -march=rv32im
+    specifically tells which instruction set to use, in this case, rv32i. Since it does not include multiplication we'd need to include the M extension so it's -march=rv32im
 
 -mabi=ilp32
-This selects the calling convention and data model, which gonna be honest I dont truly know. from Claude:
-"The -march flag decides what the hardware offers, and -mabi decides how software agrees to use it. For plain assembly, -mabi mostly records your choice in the ELF header,
-which is what the linker will later use to refuse to mix objects built under different conventions."
+    This selects the calling convention and data model, which gonna be honest I dont truly know. from Claude:
+    "The -march flag decides what the hardware offers, and -mabi decides how software agrees to use it. For plain assembly, -mabi mostly records your choice in the ELF header,
+    which is what the linker will later use to refuse to mix objects built under different conventions."
 
+five.s:
+    this is an example asm function written for rv32i, when decompiled using  riscv64-unknown-elf-objdump -d five.o (after it is compiled into object files),
+    you get:
+        00000000 <five>:
+           0:   ff010113                addi    sp,sp,-16
+           4:   00812623                sw      s0,12(sp)
+           8:   01010413                addi    s0,sp,16
+           c:   00500513                li      a0,5
+          10:   0040006f                j       14 <.Lfive_epilogue>
 
+        00000014 <.Lfive_epilogue>:
+          14:   00c12403                lw      s0,12(sp)
+          18:   01010113                addi    sp,sp,16
+          1c:   00008067                ret
 
