@@ -636,10 +636,6 @@ void SemanticVisitor::printWarnings() {
     }
 }
 
-
-
-
-
 //we check the entire stack, hence nested scopes have access to variables in parent scopes
 std::pair<std::string, variableMD> SemanticVisitor::findVariable(const std::string& varName) {
 
@@ -653,15 +649,20 @@ std::pair<std::string, variableMD> SemanticVisitor::findVariable(const std::stri
     return std::pair<std::string, variableMD>({"",variableMD{VarType::UNKNOWN, nullptr,std::pair<size_t,size_t>(0,0)}});
 }
 
+
+
+
+
+
 //entrypoint into program
-void StackLayoutVisitor::layoutStackFrame(Program &program) {
+void VariableVisitor::layoutStackFrame(Program &program) {
     program.accept(*this);
 }
 
 //print the stack frame for a given function
-void StackLayoutVisitor::printStackFrame(const Function &function) {
+void VariableVisitor::printStackFrame(const Function &function) {
     std::cout << "function: " << function.functionName << std::endl;
-    std::cout << "  " << "Stack Frame size: " << function.frameSize<<std::endl;
+    std::cout << "  " << "Min Stack Frame size: " << function.frameSize<<std::endl;
     std::cout << "  " << "Stack Frame: " << std::endl;
     std::cout << "  " << "  " << "Var" << "   |   "<< "Offset"<<std::endl;
     std::cout << "  " << "  "  << "s0" <<  "       "<< "0" << std::endl;
@@ -687,7 +688,7 @@ void StackLayoutVisitor::printStackFrame(const Function &function) {
 //we also need to detect function calls, which appear as Call
 //VarDeclarationStatement is a statement and can appear in Blocks, hence can be found nested inside if, for, while loops
 //Calls can be found inside any expression. we need only find them once to render this function a non-leaf, otherwise it is a leaf
-void StackLayoutVisitor::visit(Program& program) {
+void VariableVisitor::visit(Program& program) {
     size_t tempFrameSize = 0;
     for (std::unique_ptr<Function>& function : program.functions) {
         this->hasCall = false; //reset flag
@@ -721,7 +722,7 @@ void StackLayoutVisitor::visit(Program& program) {
     }
 }
 
-void StackLayoutVisitor::visit(Function &function) {
+void VariableVisitor::visit(Function &function) {
     //The compiler supports up to 8 arguments
     //in  a full frame stack, arguments come after ra and s0, but before local vars
 
@@ -733,7 +734,7 @@ void StackLayoutVisitor::visit(Function &function) {
     function.functionBlock.accept(*this); //evaluate block
 }
 
-void StackLayoutVisitor::visit(Block &block) {
+void VariableVisitor::visit(Block &block) {
 
     //we need to check everything in case a Call was made
     //TODO: ideally, we only ever need to spot a call once, so we dont have to scan any further. We also only need to check for VarDeclarationStatement
@@ -743,7 +744,7 @@ void StackLayoutVisitor::visit(Block &block) {
 
 }
 
-void StackLayoutVisitor::visit(VarDeclarationStatement &varDeclarationStatement) {
+void VariableVisitor::visit(VarDeclarationStatement &varDeclarationStatement) {
     //check for call, if it not already found
     if (!this->hasCall) {
         varDeclarationStatement.expression->accept(*this);
@@ -754,7 +755,7 @@ void StackLayoutVisitor::visit(VarDeclarationStatement &varDeclarationStatement)
     this->variableOffset.push_back(std::pair<VarDeclarationStatement*, size_t>({&varDeclarationStatement,this->variableOffset.size()*DATA_BYTES}));
 }
 
-void StackLayoutVisitor::visit(IfStatement &ifStatement) {
+void VariableVisitor::visit(IfStatement &ifStatement) {
     //check for call, if not already found
     if (!this->hasCall) {
         ifStatement.ifCondition->accept(*this);
@@ -771,7 +772,7 @@ void StackLayoutVisitor::visit(IfStatement &ifStatement) {
     }
 }
 
-void StackLayoutVisitor::visit(WhileStatement &whileStatement) {
+void VariableVisitor::visit(WhileStatement &whileStatement) {
     if (!this->hasCall) {
         whileStatement.condition->accept(*this);
     }
@@ -779,7 +780,7 @@ void StackLayoutVisitor::visit(WhileStatement &whileStatement) {
     whileStatement.block->accept(*this);
 }
 
-void StackLayoutVisitor::visit(ForStatement &forStatement) {
+void VariableVisitor::visit(ForStatement &forStatement) {
     if (!this->hasCall) {
         forStatement.forCondition->accept(*this);
         forStatement.forIncrement->accept(*this);
@@ -789,51 +790,51 @@ void StackLayoutVisitor::visit(ForStatement &forStatement) {
     forStatement.block->accept(*this); //blocks may have varDeclareStatements
 }
 
-void StackLayoutVisitor::visit(ReturnStatement &returnStatement) {
+void VariableVisitor::visit(ReturnStatement &returnStatement) {
     if (!this->hasCall && returnStatement.returnExpression != nullptr ) {
         //void returns have nullptr so attempting to accept would cause a segfault, we catch that here
         returnStatement.returnExpression->accept(*this);
     }
 }
 
-void StackLayoutVisitor::visit(Call &call) {
+void VariableVisitor::visit(Call &call) {
     this->hasCall = true; //set to true
 }
 
-void StackLayoutVisitor::visit(ExpressStatement &expressStatement) {
+void VariableVisitor::visit(ExpressStatement &expressStatement) {
     if (!this->hasCall) {
         expressStatement.expression->accept(*this);
     }
 }
 
-void StackLayoutVisitor::visit(AssignExpression &assignExpression) {
+void VariableVisitor::visit(AssignExpression &assignExpression) {
     if (!this->hasCall) {
         assignExpression.expression->accept(*this);
     }
 }
 
-void StackLayoutVisitor::visit(BinaryExpression &binaryExpression) {
+void VariableVisitor::visit(BinaryExpression &binaryExpression) {
     if (!this->hasCall) {
         binaryExpression.leftOperand->accept(*this);
         binaryExpression.rightOperand->accept(*this);
     }
 }
 
-void StackLayoutVisitor::visit(UnaryExpression &unaryExpression) {
+void VariableVisitor::visit(UnaryExpression &unaryExpression) {
     if (!this->hasCall) {
         unaryExpression.operand->accept(*this);
     }
 }
 
-void StackLayoutVisitor::visit(VariableReference &variableReference) {
+void VariableVisitor::visit(VariableReference &variableReference) {
     //do nothing
 }
 
-void StackLayoutVisitor::visit(Literal_BOOL &literalBool) {
+void VariableVisitor::visit(Literal_BOOL &literalBool) {
     //do nothing
 }
 
-void StackLayoutVisitor::visit(Literal_INT &literalInt) {
+void VariableVisitor::visit(Literal_INT &literalInt) {
     //do nothing
 }
 

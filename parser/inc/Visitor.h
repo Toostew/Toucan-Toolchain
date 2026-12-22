@@ -26,6 +26,13 @@ typedef struct {
 
 } error;
 
+typedef struct {
+    size_t currOffset; //positive value, but in reality ALWAYS refers to addresses lower down from ref point
+    std::vector<std::pair<std::variant<VarDeclarationStatement*, std::string>, size_t>> variableOffset; //all values are 4 bytes long.
+    std::vector<std::pair<std::string, size_t>> spillOffsets; //these are live values that must be evicted from regs because there arent enough regs to hold all of them
+    std::vector<std::pair<std::string, size_t>> calleeOffsets; //any use of callee saved regs must be catalogued here, so they can be saved and restored at prologue/epilogue
+} functionFrame;
+
 std::string getVarType(const VarType varType);
 std::string getUnaryOperator(const UnaryOperator unaryOp);
 std::string getBinaryOperator(const BinaryOperator binaryOp);
@@ -132,14 +139,22 @@ public:
 
 };
 
-class StackLayoutVisitor : public Visitor {
+
+//variable visitor populates each function's functionFrame, as os the first step in completing it.
+//it will only fill for variableOffset, which covers just s0, ra, args and locals, as well as moving the shared offset
+//spills and callee saved are handled elsewhere
+class VariableVisitor : public Visitor {
 public:
 
     bool hasCall = false;
     std::vector<std::pair<std::variant<VarDeclarationStatement*, std::string>, size_t>> variableOffset; //all values are 4 bytes long.
 
+
+
     void layoutStackFrame(Program& program); //this lays out the stackframe and detects calls for leaf/non-leaf function classification
     void printStackFrame(const Function& function);
+
+
 
     void visit(Block& block) override;
     void visit(Function& function) override;
@@ -160,7 +175,7 @@ public:
     void visit(VariableReference& variableReference) override;
     void visit(Call& call) override;
 
-    virtual ~StackLayoutVisitor() = default;
+    virtual ~VariableVisitor() = default;
 
 
 

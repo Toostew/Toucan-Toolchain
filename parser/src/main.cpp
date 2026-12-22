@@ -119,7 +119,7 @@ int main(int argc, char* argv[]) {
         dumpVisitor.visit(*program);
 
         std::cout << "running stackLayout" << std::endl;
-        StackLayoutVisitor stackLayout = StackLayoutVisitor();
+        VariableVisitor stackLayout = VariableVisitor();
         stackLayout.layoutStackFrame(*program);
 
         for (const auto& func : program->functions) {
