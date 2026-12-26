@@ -87,4 +87,18 @@ public:
     size_t sourceReg = 0; //optional, virtual regs start at v1, so v0 means doesn't exist
 };
 
+// Intermediate representations of Program and Function, to keep seperate from the original AST
+
+class IRFunction {
+public:
+    std::string functionName;
+    std::vector<Param> parameters;
+    std::vector<std::unique_ptr<IntermediateInstruction>> instructions;
+};
+
+class IRProgram {
+public:
+    std::vector<std::unique_ptr<IRFunction>> IRFunctions;
+};
+
 #endif //NTR_TOOLCHAIN_IR_H

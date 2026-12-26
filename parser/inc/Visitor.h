@@ -5,6 +5,7 @@
 #ifndef NTR_TOOLCHAIN_VISITOR_H
 #define NTR_TOOLCHAIN_VISITOR_H
 
+#include "IntermediateRepresentation.h"
 #include "Node.h"
 
 
@@ -180,6 +181,16 @@ public:
 
 class IRGenVisitor : public Visitor {
 public:
+
+    size_t currVirtualReg = 0;
+    size_t currLabel = 0;
+    IRFunction* currFunction = nullptr;    // where new instructions go
+    size_t lastReg = 0;                    // result of the last expression visited
+    IRProgram currIRProgram;
+
+    void genIR(Program& program); // begin generating
+
+
 
     void visit(Block& block) override;
     void visit(Function& function) override;

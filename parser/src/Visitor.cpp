@@ -859,6 +859,27 @@ void VariableVisitor::visit(Literal_INT &literalInt) {
 }
 
 
+//IRGenVisitor
+
+void IRGenVisitor::genIR(Program &program) {
+    program.accept(*this);
+}
+
+
+
+void IRGenVisitor::visit(Program &program) {
+    for (const auto& function : program.functions) {
+        currVirtualReg = 0; //reset VirtualReg
+
+        function->accept(*this);
+
+    }
+}
+
+
+
+
+
 
 
 

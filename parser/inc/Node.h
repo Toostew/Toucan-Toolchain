@@ -16,6 +16,7 @@
 #include <variant>
 
 
+
 class Visitor;
 class Block;
 class Expression;
@@ -284,7 +285,7 @@ public:
     VarType returnType;
     Block functionBlock;
     std::vector<Param> parameters;
-    FunctionFrame function_frame;
+    FunctionFrame function_frame; //instantiated by VariableVisitor, further populated by IRGenVisitor
 
     size_t frameSize = FRAME_UNSET; //by default it's the FRAME_UNSET value
     //std::variant allows either a Node* type or string, since we need to be able to store both parameters and the local vars themselves
