@@ -577,7 +577,10 @@ void SemanticVisitor::visit(AssignExpression &assignExpression) {
     if ((assignExpression.expression->varType != var.second.varType && var.first != "") && assignExpression.expression->varType != VarType::UNKNOWN) {
         errors.push_back(error{"var " + assignExpression.target + " expected an expression of type " + getVarType(var.second.varType) + ", got " + getVarType(assignExpression.expression->varType),assignExpression.lines});
     } else {
-         assignExpression.varType = var.second.varType;
+        assignExpression.varType = var.second.varType;
+        assignExpression.declaration = var.second.varDeclarationStatementOrName;
+
+
     }
 }
 
@@ -611,6 +614,8 @@ void SemanticVisitor::visit(VariableReference &variableReference) {
         errors.push_back(error{"variable " + variableReference.varName + " is not defined",variableReference.lines});
     } else {
         variableReference.varType = var.second.varType;
+        variableReference.declaration = var.second.varDeclarationStatementOrName;
+
     }
 }
 
