@@ -463,15 +463,21 @@ void SemanticVisitor::visit(ForStatement &forStatement) {
 void SemanticVisitor::visit(ReturnStatement &returnStatement) {
     if (returnStatement.returnExpression != nullptr) {
         returnStatement.returnExpression->accept(*this);
-        if (returnStatement.returnExpression->varType != currFunctionReturnType && returnStatement.returnExpression->varType != VarType::UNKNOWN) {
-            errors.push_back(error{"Invalid return type, expected " + getVarType(currFunctionReturnType) + ", got " + getVarType(returnStatement.returnExpression->varType),returnStatement.lines});
+        if (returnStatement.returnExpression->varType == VarType::VOID  && returnStatement.returnExpression->varType != VarType::UNKNOWN) {
+            errors.push_back(error{"Void returns cannot have expressions",returnStatement.lines});
 
         }
+        else if (returnStatement.returnExpression->varType != currFunctionReturnType && returnStatement.returnExpression->varType != VarType::UNKNOWN) {
+            errors.push_back(error{"Invalid return type, expected " + getVarType(currFunctionReturnType) + ", got " + getVarType(returnStatement.returnExpression->varType),returnStatement.lines});
+        }
+
     } else {
-        //no returnExpression, it is void return, anything that isnt void and isnt unknown
+        //has no return expression. now must check
         if (currFunctionReturnType != VarType::VOID && currFunctionReturnType != VarType::UNKNOWN) {
             errors.push_back(error{"Invalid return type, expected " + getVarType(currFunctionReturnType) + ", got void",returnStatement.lines});
         }
+
+
     }
     hasReturn = true;
 }
@@ -521,7 +527,7 @@ void SemanticVisitor::visit(UnaryExpression &unaryExpression) {
 void SemanticVisitor::visit(BinaryExpression &binaryExpression) {
     binaryExpression.leftOperand->accept(*this);
     binaryExpression.rightOperand->accept(*this);
-    if (binaryExpression.op == BinaryOperator::AND || binaryExpression.op == BinaryOperator::OR) {
+    if ((binaryExpression.op == BinaryOperator::AND || binaryExpression.op == BinaryOperator::OR) ) {
         //logicals, operands must be bools
         if ((binaryExpression.leftOperand->varType == VarType::BOOL && binaryExpression.rightOperand->varType == VarType::BOOL)) {
             binaryExpression.varType = VarType::BOOL;
@@ -544,12 +550,16 @@ void SemanticVisitor::visit(BinaryExpression &binaryExpression) {
     }
     else if (binaryExpression.op == BinaryOperator::EQUAL || binaryExpression.op == BinaryOperator::NOTEQUAL) {
         //equality, operands must be same type
-        if ((binaryExpression.leftOperand->varType == binaryExpression.rightOperand->varType) && binaryExpression.leftOperand->varType != VarType::UNKNOWN) {
+        if ((binaryExpression.leftOperand->varType == binaryExpression.rightOperand->varType) && binaryExpression.leftOperand->varType != VarType::UNKNOWN && binaryExpression.leftOperand->varType != VarType::VOID) {
             binaryExpression.varType = VarType::BOOL;
         } else {
-            if (binaryExpression.leftOperand->varType != VarType::UNKNOWN && binaryExpression.rightOperand->varType != VarType::UNKNOWN) {
+            if (binaryExpression.leftOperand->varType != VarType::UNKNOWN && binaryExpression.rightOperand->varType != VarType::UNKNOWN && binaryExpression.leftOperand->varType != binaryExpression.rightOperand->varType) {
+                //reject unknowns and check if they are type mismatched
                 errors.push_back(error{"binary expression type mismatch, expected same type for both operands",binaryExpression.lines});
-
+            }
+            if (binaryExpression.leftOperand->varType == VarType::VOID || binaryExpression.rightOperand->varType == VarType::VOID) {
+                //check if void type
+                errors.push_back(error{"void cannot be used for binary expressions",binaryExpression.lines});
             }
         }
 
