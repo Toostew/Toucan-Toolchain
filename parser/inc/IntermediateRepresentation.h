@@ -1,0 +1,90 @@
+//
+// Created by tooka on 26/12/2026.
+//
+
+#ifndef NTR_TOOLCHAIN_IR_H
+#define NTR_TOOLCHAIN_IR_H
+
+#include <cstddef>
+
+#include "Node.h"
+
+//this file contains all of the classes for the Intermediate Representation (IR)
+
+class IntermediateInstruction {
+public:
+
+    ~IntermediateInstruction() = default;
+
+};
+
+class Const : public IntermediateInstruction {
+public:
+    size_t destinationReg;
+    int value; // 1/0 for bool, 32bit signed for value
+};
+
+class Load : public IntermediateInstruction {
+public:
+    size_t destinationReg;
+    std::variant<VarDeclarationStatement*, std::string> VariableKey;
+};
+
+class Store : public IntermediateInstruction {
+public:
+    std::variant<VarDeclarationStatement*, std::string> VariableKey;
+    size_t sourceReg;
+};
+
+class Binary : public IntermediateInstruction {
+public:
+    BinaryOperator binaryOp;
+    size_t destinationReg;
+    size_t leftOperandReg;
+    size_t rightOperandReg;
+};
+
+class Unary : public IntermediateInstruction {
+public:
+    UnaryOperator unaryOp;
+    size_t destinationReg;
+    size_t operandReg;
+};
+
+class Label : public IntermediateInstruction {
+public:
+    size_t label; //uses a different increment from regs
+};
+
+class Jump : public IntermediateInstruction {
+public:
+    size_t target; //uses a different increment from regs
+};
+
+class Branch : public IntermediateInstruction {
+public:
+    BinaryOperator comparison; //uses BinaryOperator, limit to only comparators
+    size_t leftOperandReg;
+    size_t rightOperandReg;
+    size_t target; //uses a different increment from regs
+};
+
+class BranchZero : public IntermediateInstruction {
+public:
+    size_t sourceReg;
+    size_t target; //uses a different increment from regs
+};
+
+class CallIR : public IntermediateInstruction {
+public:
+    Function* function;
+    std::vector<size_t> argRegs; //stores
+    size_t destinationReg = 0; //optional, virtual regs start at v1, so v0 means doesn't exist
+};
+
+class Return : public IntermediateInstruction {
+public:
+    size_t sourceReg = 0; //optional, virtual regs start at v1, so v0 means doesn't exist
+};
+
+#endif //NTR_TOOLCHAIN_IR_H
