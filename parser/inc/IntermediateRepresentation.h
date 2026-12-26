@@ -32,7 +32,7 @@ public:
     size_t destinationReg;
     std::variant<VarDeclarationStatement*, std::string> VariableKey;
 
-    Load(size_t destinationReg, VarDeclarationStatement* variableKey)
+    Load(size_t destinationReg, std::variant<VarDeclarationStatement*, std::string> variableKey)
     : destinationReg(destinationReg), VariableKey(variableKey) {}
 };
 
@@ -41,7 +41,7 @@ public:
     std::variant<VarDeclarationStatement*, std::string> VariableKey;
     size_t sourceReg;
 
-    Store(VarDeclarationStatement* variableKey, size_t sourceReg)
+    Store(std::variant<VarDeclarationStatement*, std::string> variableKey, size_t sourceReg)
     : VariableKey(variableKey), sourceReg(sourceReg) {}
 };
 

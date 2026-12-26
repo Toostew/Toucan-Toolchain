@@ -912,7 +912,9 @@ void IRGenVisitor::visit(ExpressStatement &expressStatement) {
 }
 
 void IRGenVisitor::visit(VarDeclarationStatement &varDeclarationStatement) {
-
+    varDeclarationStatement.expression->accept(*this);
+    std::unique_ptr<IntermediateInstruction> instruction = std::make_unique<Store>(&varDeclarationStatement, resultReg);
+    currFunction->instructions.push_back(std::move(instruction));
 }
 
 void IRGenVisitor::visit(UnaryExpression &unaryExpression) {
@@ -922,6 +924,7 @@ void IRGenVisitor::visit(BinaryExpression &binaryExpression) {
 }
 
 void IRGenVisitor::visit(AssignExpression &assignExpression) {
+
 }
 
 void IRGenVisitor::visit(Literal_BOOL &literalBool) {
@@ -939,6 +942,15 @@ void IRGenVisitor::visit(Literal_INT &literalInt) {
 }
 
 void IRGenVisitor::visit(VariableReference &variableReference) {
+    std::unique_ptr<IntermediateInstruction> instruction;
+    if (variableReference.declaration != nullptr) {
+        instruction = std::make_unique<Load>( ++currVirtualReg, variableReference.declaration);
+    } else {
+        // is nullptr, not populated
+        instruction = std::make_unique<Load>(++currVirtualReg, variableReference.varName);
+    }
+    currFunction->instructions.push_back(std::move(instruction));
+    resultReg = currVirtualReg;
 }
 
 void IRGenVisitor::visit(Call &call) {
