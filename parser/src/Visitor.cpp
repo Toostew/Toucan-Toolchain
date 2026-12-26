@@ -876,6 +876,76 @@ void IRGenVisitor::visit(Program &program) {
     }
 }
 
+void IRGenVisitor::visit(Function &function) {
+    std::unique_ptr<IRFunction> tempIRFunction = std::make_unique<IRFunction>(function.functionName, function.parameters);
+    currFunction = tempIRFunction.get();
+
+    //push back and move into IRProgram's vector of IRFunctions
+    currIRProgram.IRFunctions.push_back(std::move(tempIRFunction));
+
+
+    function.functionBlock.accept(*this);
+}
+
+
+void IRGenVisitor::visit(Block &block) {
+    for (const auto& statement : block.statements) {
+
+        statement->accept(*this);
+    }
+}
+
+void IRGenVisitor::visit(IfStatement &ifStatement) {
+
+}
+
+void IRGenVisitor::visit(ForStatement &forStatement) {
+}
+
+void IRGenVisitor::visit(WhileStatement &whileStatement) {
+}
+
+void IRGenVisitor::visit(ReturnStatement &returnStatement) {
+}
+
+void IRGenVisitor::visit(ExpressStatement &expressStatement) {
+}
+
+void IRGenVisitor::visit(VarDeclarationStatement &varDeclarationStatement) {
+
+}
+
+void IRGenVisitor::visit(UnaryExpression &unaryExpression) {
+}
+
+void IRGenVisitor::visit(BinaryExpression &binaryExpression) {
+}
+
+void IRGenVisitor::visit(AssignExpression &assignExpression) {
+}
+
+void IRGenVisitor::visit(Literal_BOOL &literalBool) {
+    // const [dest] [value]
+    std::unique_ptr<IntermediateInstruction> instruction = std::make_unique<Const>(++currVirtualReg, literalBool.value ? 1 : 0);
+    currFunction->instructions.push_back(std::move(instruction));
+    resultReg = currVirtualReg;
+
+}
+
+void IRGenVisitor::visit(Literal_INT &literalInt) {
+    std::unique_ptr<IntermediateInstruction> instruction = std::make_unique<Const>(++currVirtualReg, literalInt.value);
+    currFunction->instructions.push_back(std::move(instruction));
+    resultReg = currVirtualReg;
+}
+
+void IRGenVisitor::visit(VariableReference &variableReference) {
+}
+
+void IRGenVisitor::visit(Call &call) {
+}
+
+
+
 
 
 

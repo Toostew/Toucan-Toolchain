@@ -184,8 +184,8 @@ public:
 
     size_t currVirtualReg = 0;
     size_t currLabel = 0;
+    size_t resultReg = 0;   // result of the last expression visited
     IRFunction* currFunction = nullptr;    // where new instructions go
-    size_t lastReg = 0;                    // result of the last expression visited
     IRProgram currIRProgram;
 
     void genIR(Program& program); // begin generating
