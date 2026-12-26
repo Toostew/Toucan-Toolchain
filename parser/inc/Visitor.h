@@ -26,12 +26,7 @@ typedef struct {
 
 } error;
 
-typedef struct {
-    size_t currOffset; //positive value, but in reality ALWAYS refers to addresses lower down from ref point
-    std::vector<std::pair<std::variant<VarDeclarationStatement*, std::string>, size_t>> variableOffset; //all values are 4 bytes long.
-    std::vector<std::pair<std::string, size_t>> spillOffsets; //these are live values that must be evicted from regs because there arent enough regs to hold all of them
-    std::vector<std::pair<std::string, size_t>> calleeOffsets; //any use of callee saved regs must be catalogued here, so they can be saved and restored at prologue/epilogue
-} functionFrame;
+
 
 std::string getVarType(const VarType varType);
 std::string getUnaryOperator(const UnaryOperator unaryOp);

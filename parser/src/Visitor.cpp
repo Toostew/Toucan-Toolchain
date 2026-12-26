@@ -729,10 +729,15 @@ void VariableVisitor::visit(Program& program) {
             }
             tempFrameSize = 4 + this->variableOffset.size()*DATA_BYTES;
         }
-        //round up to nearest multiple of 16
-        tempFrameSize = ((tempFrameSize + 15)/16)*16;
-        function->frameSize = tempFrameSize;
-        function->variableOffset = std::move(this->variableOffset); //move ownership
+
+
+
+        //round up to nearest multiple of 16 (deprecated)
+        //tempFrameSize = ((tempFrameSize + 15)/16)*16;
+
+
+        function->function_frame.currOffset = tempFrameSize; //this is the offset/size currently
+        function->function_frame.variableOffset = std::move(this->variableOffset); //move ownership
 
     }
 }
