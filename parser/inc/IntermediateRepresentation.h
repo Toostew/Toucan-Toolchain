@@ -77,7 +77,7 @@ public:
 
 class CallIR : public IntermediateInstruction {
 public:
-    Function* function;
+    Function* function; //function name found here
     std::vector<size_t> argRegs; //stores
     size_t destinationReg = 0; //optional, virtual regs start at v1, so v0 means doesn't exist
 };
