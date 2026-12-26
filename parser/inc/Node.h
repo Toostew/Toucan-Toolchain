@@ -19,6 +19,7 @@ class Visitor;
 class Block;
 class Expression;
 class IfStatement;
+class VarDeclarationStatement;
 
 //TODO: move this to somewhere easier to find
 constexpr size_t FRAME_UNSET = 5; // logically, frame sizes could only ever be 0 (leaf nodes), or multiples of 16 (as per RV32I ABI standard)
@@ -112,6 +113,9 @@ class AssignExpression : public Expression {
 public:
     std::string target;
     std::unique_ptr<Expression> expression;
+    VarDeclarationStatement* declaration = nullptr; // pointer used to discern exactly what variable we mean, avoids ambiguity
+
+
 
     void accept(Visitor& visitor) override;
     AssignExpression(std::string target, std::unique_ptr<Expression> expression, std::pair<size_t, size_t>  line)
@@ -137,14 +141,19 @@ public:
         this->varType = VarType::INT; //int vartype is absolute
     };
 };
+
+//when you reference a variable, after it has been init. ie, x = 10 + y;
 class VariableReference : public Expression {
 public:
     std::string varName;
+    VarDeclarationStatement* declaration = nullptr; // pointer used to discern exactly what variable we mean, avoids ambiguity
 
     void accept(Visitor& visitor) override;
     explicit VariableReference(std::string varName, std::pair<size_t, size_t>  line)
         :varName(std::move(varName)), Expression(line){};
 };
+
+//calling a function
 class Call : public Expression {
 public:
     std::string functionName;
@@ -196,6 +205,7 @@ public:
         :statements(std::move(statements)), Node(line){};
 };
 
+//this is for when you declare a variable into existance, ie, int x = 20;
 class VarDeclarationStatement : public Statement {
 public:
     VarType varType;
