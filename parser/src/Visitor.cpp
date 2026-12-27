@@ -911,12 +911,12 @@ void IRGenVisitor::visit(WhileStatement &whileStatement) {
     //cond
     std::unique_ptr<IntermediateInstruction> condInstruction = std::make_unique<Label>(condLabel);
     currFunction->instructions.push_back(std::move(condInstruction));
-    whileStatement.condition->accept(*this);
+    whileStatement.condition->accept(*this); //make condition instructions
     std::unique_ptr<IntermediateInstruction> branchInstruction = std::make_unique<BranchZero>(resultReg, breakLabel);
     currFunction->instructions.push_back(std::move(branchInstruction));
 
     //body
-    whileStatement.block->accept(*this);
+    whileStatement.block->accept(*this); //create the instructions in body
     std::unique_ptr<IntermediateInstruction> jumpInstruction = std::make_unique<Jump>(condLabel);
     currFunction->instructions.push_back(std::move(jumpInstruction));
 
