@@ -11,6 +11,22 @@
 
 //this file contains all of the classes for the Intermediate Representation (IR)
 
+class IntermediateInstruction;
+class Const;
+class Load;
+class Store;
+class Binary;
+class Unary;
+class Label;
+class Jump;
+class Branch;
+class BranchZero;
+class CallIR;
+class Return;
+
+
+
+
 class IntermediateInstruction {
 public:
 
@@ -114,7 +130,12 @@ public:
     size_t sourceReg = 0; //optional, virtual regs start at v1, so v0 means doesn't exist
     Return(size_t sourceReg)
     : sourceReg(sourceReg) {}
+
+    Return() = default;
 };
+
+
+
 
 // Intermediate representations of Program and Function, to keep seperate from the original AST
 
@@ -136,5 +157,8 @@ public:
 
 
 };
+
+
+
 
 #endif //NTR_TOOLCHAIN_IR_H

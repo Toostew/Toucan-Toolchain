@@ -10,7 +10,8 @@ add_executable(parser src/main.cpp
         src/Node.cpp
         src/exceptions.cpp
         src/Visitor.cpp
-        inc/IntermediateRepresentation.h)
+        inc/IntermediateRepresentation.h
+        inc/IRVisitor.h)
 
 target_include_directories(parser PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/inc)
 target_compile_options(parser PRIVATE -Wall -Wextra -O2)

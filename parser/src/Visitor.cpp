@@ -906,9 +906,19 @@ void IRGenVisitor::visit(WhileStatement &whileStatement) {
 }
 
 void IRGenVisitor::visit(ReturnStatement &returnStatement) {
+    std::unique_ptr<IntermediateInstruction> instruction;
+    if (returnStatement.returnExpression != nullptr) {
+        returnStatement.returnExpression->accept(*this);
+        instruction = std::make_unique<Return>(resultReg);
+    } else {
+        //is nullptr, no expression; hence is void return
+        instruction = std::make_unique<Return>(); //use default constructor
+    }
+    currFunction->instructions.push_back(std::move(instruction));
 }
 
 void IRGenVisitor::visit(ExpressStatement &expressStatement) {
+    expressStatement.expression->accept(*this);
 }
 
 void IRGenVisitor::visit(VarDeclarationStatement &varDeclarationStatement) {
@@ -918,12 +928,37 @@ void IRGenVisitor::visit(VarDeclarationStatement &varDeclarationStatement) {
 }
 
 void IRGenVisitor::visit(UnaryExpression &unaryExpression) {
+    unaryExpression.operand->accept(*this);
+    std::unique_ptr<IntermediateInstruction> instruction = std::make_unique<Unary>(unaryExpression.op, ++currVirtualReg, resultReg);
+    resultReg = currVirtualReg;
+    currFunction->instructions.push_back(std::move(instruction));
 }
 
 void IRGenVisitor::visit(BinaryExpression &binaryExpression) {
+    std::unique_ptr<IntermediateInstruction> instruction;
+    if (binaryExpression.op == BinaryOperator::AND || binaryExpression.op == BinaryOperator::OR) {
+        //TODO: Fill this up
+    } else {
+        binaryExpression.leftOperand->accept(*this);
+        size_t left = resultReg;
+        binaryExpression.rightOperand->accept(*this);
+        size_t right = resultReg;
+        instruction = std::make_unique<Binary>(binaryExpression.op, ++currVirtualReg, left, right);
+        currFunction->instructions.push_back(std::move(instruction));
+        resultReg = currVirtualReg;
+    }
 }
 
 void IRGenVisitor::visit(AssignExpression &assignExpression) {
+    assignExpression.expression->accept(*this);
+    std::unique_ptr<IntermediateInstruction> instruction;
+    if (assignExpression.declaration != nullptr) {
+        instruction = std::make_unique<Store>(assignExpression.declaration, resultReg);
+    } else {
+        //is nullptr, is a param; hence use name
+        instruction = std::make_unique<Store>(assignExpression.target, resultReg);
+    }
+    currFunction->instructions.push_back(std::move(instruction));
 
 }
 
