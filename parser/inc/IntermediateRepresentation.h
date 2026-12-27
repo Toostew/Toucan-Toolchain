@@ -173,7 +173,7 @@ class BranchZero : public IntermediateInstruction {
 public:
     size_t sourceReg;
     size_t target; //uses a different increment from regs
-    BranchZero (BinaryOperator comparison, size_t sourceReg, size_t target)
+    BranchZero (size_t sourceReg, size_t target)
     : sourceReg(sourceReg), target(target) {}
 
     void accept(IRVisitor &visitor) override { visitor.visit(*this); };

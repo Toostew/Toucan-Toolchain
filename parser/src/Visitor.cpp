@@ -905,6 +905,25 @@ void IRGenVisitor::visit(ForStatement &forStatement) {
 }
 
 void IRGenVisitor::visit(WhileStatement &whileStatement) {
+    size_t condLabel = ++currLabel;
+    size_t breakLabel= ++currLabel;
+
+    //cond
+    std::unique_ptr<IntermediateInstruction> condInstruction = std::make_unique<Label>(condLabel);
+    currFunction->instructions.push_back(std::move(condInstruction));
+    whileStatement.condition->accept(*this);
+    std::unique_ptr<IntermediateInstruction> branchInstruction = std::make_unique<BranchZero>(resultReg, breakLabel);
+    currFunction->instructions.push_back(std::move(branchInstruction));
+
+    //body
+    whileStatement.block->accept(*this);
+    std::unique_ptr<IntermediateInstruction> jumpInstruction = std::make_unique<Jump>(condLabel);
+    currFunction->instructions.push_back(std::move(jumpInstruction));
+
+    //end label
+    std::unique_ptr<IntermediateInstruction> breakInstruction = std::make_unique<Label>(breakLabel);
+    currFunction->instructions.push_back(std::move(breakInstruction));
+
 }
 
 void IRGenVisitor::visit(ReturnStatement &returnStatement) {
