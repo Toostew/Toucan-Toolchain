@@ -6,6 +6,8 @@ A from-scratch toolchain for a small C-like language, written in C++17 and targe
 
 ---
 
+
+
 ## What's a toolchain?
 
 When you write a C program and run `gcc main.c`, it looks like one step. It's really a chain of separate programs, each handing its output to the next:
@@ -16,12 +18,12 @@ When you write a C program and run `gcc main.c`, it looks like one step. It's re
 - A **linker** stitches object files together into one program.
 - A **loader** puts that program into memory so it can run.
 
-Together they're a **toolchain**. I use these every day, and the best way I know to understand something is to build it. So this is my attempt at the chain, one stage at a time, for a language small enough to finish. I've come to call it Toucan Toolchain, purely because I love Toucans (they are my favourite bird)
+Together they're a **toolchain**. I use these every day, and the best way I know to understand something is to build it. So this is my attempt at the chain, one stage at a time, for a language small enough to finish. I've come to call it Toucan Toolchain, purely because I love Toucans (they are my favourite bird).
 
 <p align="center">
-  <img src="https://github.com/user-attachments/assets/5e5287ff-e12c-4c57-a973-03b39f8bed29" title="Toucan" width="80%">
+  <img src="https://github.com/user-attachments/assets/0e1308e8-86b3-4b94-a622-7aaf40eed43f" title="Toucan" width="100%">
   <br>
-  <sub>Toucan</sub>
+  <sub>Toucans: The bird of all time</sub>
 </p>
 
 ---
