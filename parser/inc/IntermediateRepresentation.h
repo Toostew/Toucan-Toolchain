@@ -10,6 +10,7 @@
 
 #include "Node.h"
 
+
 //this file contains all of the classes for the Intermediate Representation (IR)
 
 class IntermediateInstruction;
@@ -24,6 +25,8 @@ class Branch;
 class BranchZero;
 class CallIR;
 class Return;
+class IRFunction;
+class IRProgram;
 
 
 class IRVisitor {
@@ -46,6 +49,26 @@ public:
     virtual ~IRVisitor() = default;
 };
 
+class IRPrintVisitor : public IRVisitor {
+public:
+
+    int indent = 0;
+
+    void printIR(IRProgram &irprogram);
+    void printIndent();
+    void printLR(bool label, size_t no);
+    void visit(Const &c) override;
+    void visit(Load &load) override;
+    void visit(Store &store) override;
+    void visit(Binary &binary) override;
+    void visit(Unary &unary) override;
+    void visit(Label &label) override;
+    void visit(Jump &jump) override;
+    void visit(Branch &branch) override;
+    void visit(BranchZero &branchZero) override;
+    void visit(CallIR &callIR) override;
+    void visit(Return &r) override;
+};
 
 
 class IntermediateInstruction {

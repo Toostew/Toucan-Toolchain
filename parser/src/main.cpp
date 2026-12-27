@@ -108,6 +108,7 @@ int main(int argc, char* argv[]) {
         Parser parser = Parser(tokens);
         std::unique_ptr<Program> program = parser.parseProgram();
 
+        //semantic check
         std::cout << "running semantic check" << std::endl;
         SemanticVisitor semantic = SemanticVisitor();
         semantic.functionSignatureCheck(*program);
@@ -115,6 +116,7 @@ int main(int argc, char* argv[]) {
         semantic.printErrors();
         semantic.printWarnings();
 
+        //print AST
         DumpVisitor dumpVisitor = DumpVisitor();
         dumpVisitor.visit(*program);
 
@@ -125,6 +127,15 @@ int main(int argc, char* argv[]) {
         for (const auto& func : program->functions) {
             stackLayout.printStackFrame(*func);
         }
+
+        //generate IR
+        IRGenVisitor irGenVisitor = IRGenVisitor();
+        irGenVisitor.genIR(*program);
+
+        //print IR
+        IRPrintVisitor irPrintVisitor = IRPrintVisitor();
+        irPrintVisitor.printIR(irGenVisitor.currIRProgram);
+
     }
 
 
