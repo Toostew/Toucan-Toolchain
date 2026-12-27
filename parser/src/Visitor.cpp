@@ -677,7 +677,7 @@ void VariableVisitor::layoutStackFrame(Program &program) {
 //print the stack frame for a given function
 void VariableVisitor::printStackFrame(const Function &function) {
     std::cout << "function: " << function.functionName << std::endl;
-    std::cout << "  " << "Min Stack Frame size: " << function.frameSize<<std::endl;
+    std::cout << "  " << "Min Stack Frame size: " << function.function_frame.currOffset<<std::endl;
     std::cout << "  " << "Stack Frame: " << std::endl;
     std::cout << "  " << "  " << "Var" << "   |   "<< "Offset"<<std::endl;
     std::cout << "  " << "  "  << "s0" <<  "       "<< "0" << std::endl;
@@ -686,7 +686,7 @@ void VariableVisitor::printStackFrame(const Function &function) {
         std::cout << "  " << "  " << "ra" <<  "       "<< DATA_BYTES << std::endl;
 
     }
-    for (const std::pair<std::variant<VarDeclarationStatement*, std::string>, size_t>& var : function.variableOffset) {
+    for (const std::pair<std::variant<VarDeclarationStatement*, std::string>, size_t>& var : function.function_frame.variableOffset) {
          if (std::holds_alternative<VarDeclarationStatement*>(var.first)) {
              std::cout << "  " << "  "  << std::get<VarDeclarationStatement*>(var.first)->varName << "       " << var.second << std::endl;
          } else {
