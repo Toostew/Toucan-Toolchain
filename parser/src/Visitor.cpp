@@ -294,7 +294,7 @@ void SemanticVisitor::functionSignatureCheck(const Program& program) {
 
     //populate list
     for (const auto& function : program.functions) {
-        functionMD tempMD = {function->parameters, function->returnType};
+        functionMD tempMD = {function->parameters, function.get(),function->returnType};
         if (functionTable.find(function->functionName) == functionTable.end()) {
             //functionTable doesn't have this entry
             functionTable[function->functionName] = tempMD;
@@ -603,6 +603,7 @@ void SemanticVisitor::visit(Call &call) {
             errors.push_back(error{"function " + call.functionName + " parameters count mismatch", call.lines});
         }
         else {
+
             for (int i = 0; i < call.arguments.size(); i++) {
             call.arguments[i]->accept(*this);
                 if (call.arguments[i]->varType != iter->second.parameters[i].varType && call.arguments[i]->varType != VarType::UNKNOWN) {
@@ -610,6 +611,7 @@ void SemanticVisitor::visit(Call &call) {
                 }
             }
             call.varType = iter->second.returnType;
+            call.function = iter->second.function;
         }
 
     } else {
@@ -989,6 +991,17 @@ void IRGenVisitor::visit(VariableReference &variableReference) {
 }
 
 void IRGenVisitor::visit(Call &call) {
+    std::vector<size_t> argRegs;
+    for (const auto& arg : call.arguments) {
+        arg->accept(*this);
+        argRegs.push_back(resultReg);
+    }
+    size_t destReg = (call.varType == VarType::VOID) ? 0 : ++currVirtualReg; //at this point, UNKNOWN vartype is caught earlier so its safe
+
+    std::unique_ptr<IntermediateInstruction> instruction = std::make_unique<CallIR>(call.function, std::move(argRegs), destReg);
+    currFunction->instructions.push_back(std::move(instruction));
+    resultReg = destReg;
+
 }
 
 

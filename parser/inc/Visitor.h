@@ -11,6 +11,7 @@
 
 typedef struct {
     std::vector<Param> parameters;
+    Function* function;
     VarType returnType;
 
 }  functionMD; //functionMetaData

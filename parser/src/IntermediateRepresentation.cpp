@@ -118,6 +118,31 @@ void IRPrintVisitor::visit(BranchZero &branchZero) {
 }
 
 void IRPrintVisitor::visit(CallIR &callIR) {
+    printIndent();
+    if (callIR.destinationReg != 0) {
+        // non-void
+
+        printLR(false, callIR.destinationReg);
+        std::cout << " = ";
+    }
+    std::cout << "Call " << callIR.function->functionName << "(";
+    if (callIR.argRegs.size() > 0) {
+        //1 or more
+        for (int i =0; i < callIR.argRegs.size(); i++) {
+            if (i == callIR.argRegs.size() - 1) {
+                //very last arg doesn't need a comma
+                printLR(false, callIR.argRegs[i]);
+            } else {
+                //with comma
+                printLR(false, callIR.argRegs[i]);
+                std::cout << ", ";
+            }
+
+        }
+    }
+    std::cout << ")";
+    std::cout << std::endl;
+
 }
 
 void IRPrintVisitor::visit(Return &r) {

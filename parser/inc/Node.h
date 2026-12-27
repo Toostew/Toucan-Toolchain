@@ -22,6 +22,7 @@ class Block;
 class Expression;
 class IfStatement;
 class VarDeclarationStatement;
+class Function;
 
 //TODO: move this to somewhere easier to find
 constexpr size_t FRAME_UNSET = 5; // logically, frame sizes could only ever be 0 (leaf nodes), or multiples of 16 (as per RV32I ABI standard)
@@ -167,6 +168,7 @@ class Call : public Expression {
 public:
     std::string functionName;
     std::vector<std::unique_ptr<Expression>> arguments;
+    Function* function = nullptr; //filled by semantic checker
 
     void accept(Visitor& visitor) override;
     Call(std::string name, std::vector<std::unique_ptr<Expression>> arguments, std::pair<size_t, size_t>  line)

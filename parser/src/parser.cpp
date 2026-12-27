@@ -458,7 +458,7 @@ std::unique_ptr<Expression> Parser::parseBase() {
             advance();
             break;
         case tokenType::IDENTIFIER:
-            //either func or var
+            //either func or var, is a call
             advance();
             if (check(tokenType::LPAREN)) {
                 advance();
