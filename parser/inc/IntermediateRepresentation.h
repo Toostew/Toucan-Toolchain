@@ -27,7 +27,7 @@ class Return;
 
 
 class IRVisitor {
-
+public:
     virtual void visit(Const &c) = 0;
     virtual void visit(Load &load) = 0;
     virtual void visit(Store &store) = 0;
@@ -64,7 +64,7 @@ public:
     Const(size_t destinationReg,int value)
     : destinationReg(destinationReg), value(value) {}
 
-    void accept(IRVisitor &visitor) override;
+    void accept(IRVisitor &visitor) override { visitor.visit(*this); };
 };
 
 class Load : public IntermediateInstruction {
@@ -75,7 +75,7 @@ public:
     Load(size_t destinationReg, std::variant<VarDeclarationStatement*, std::string> variableKey)
     : destinationReg(destinationReg), VariableKey(variableKey) {}
 
-    void accept(IRVisitor &visitor) override;
+    void accept(IRVisitor &visitor) override { visitor.visit(*this); };
 };
 
 class Store : public IntermediateInstruction {
@@ -86,7 +86,7 @@ public:
     Store(std::variant<VarDeclarationStatement*, std::string> variableKey, size_t sourceReg)
     : VariableKey(variableKey), sourceReg(sourceReg) {}
 
-    void accept(IRVisitor &visitor) override;
+    void accept(IRVisitor &visitor) override { visitor.visit(*this); };
 };
 
 class Binary : public IntermediateInstruction {
@@ -99,7 +99,7 @@ public:
     Binary(BinaryOperator binaryOp, size_t destinationReg, size_t leftOperandReg, size_t rightOperandReg)
     : binaryOp(binaryOp), destinationReg(destinationReg),leftOperandReg(leftOperandReg), rightOperandReg(rightOperandReg) {}
 
-    void accept(IRVisitor &visitor) override;
+    void accept(IRVisitor &visitor) override { visitor.visit(*this); };
 };
 
 class Unary : public IntermediateInstruction {
@@ -110,7 +110,7 @@ public:
     Unary(UnaryOperator unaryOp, size_t destinationReg, size_t operandReg)
     : unaryOp(unaryOp), destinationReg(destinationReg), operandReg(operandReg) {}
 
-    void accept(IRVisitor &visitor) override;
+    void accept(IRVisitor &visitor) override { visitor.visit(*this); };
 };
 
 class Label : public IntermediateInstruction {
@@ -120,7 +120,7 @@ public:
     explicit Label(size_t label)
     : label(label) {}
 
-    void accept(IRVisitor &visitor) override;
+    void accept(IRVisitor &visitor) override { visitor.visit(*this); };
 };
 
 class Jump : public IntermediateInstruction {
@@ -130,7 +130,7 @@ public:
     explicit Jump(size_t target)
     : target(target) {}
 
-    void accept(IRVisitor &visitor) override;
+     void accept(IRVisitor &visitor) override { visitor.visit(*this); };
 };
 
 class Branch : public IntermediateInstruction {
@@ -143,7 +143,7 @@ public:
     Branch (BinaryOperator comparison, size_t leftOperandReg, size_t rightOperandReg, size_t target)
     : comparison(comparison), leftOperandReg(leftOperandReg), rightOperandReg(rightOperandReg), target(target) {}
 
-    void accept(IRVisitor &visitor) override;
+    void accept(IRVisitor &visitor) override { visitor.visit(*this); };
 };
 
 class BranchZero : public IntermediateInstruction {
@@ -153,7 +153,7 @@ public:
     BranchZero (BinaryOperator comparison, size_t sourceReg, size_t target)
     : sourceReg(sourceReg), target(target) {}
 
-    void accept(IRVisitor &visitor) override;
+    void accept(IRVisitor &visitor) override { visitor.visit(*this); };
 };
 
 class CallIR : public IntermediateInstruction {
@@ -164,7 +164,7 @@ public:
     CallIR(Function* function, std::vector<size_t> argRegs, size_t destinationReg)
     : function(function), argRegs(std::move(argRegs)), destinationReg(destinationReg) {}
 
-    void accept(IRVisitor &visitor) override;
+    void accept(IRVisitor &visitor) override { visitor.visit(*this); };
 };
 
 class Return : public IntermediateInstruction {
@@ -174,7 +174,7 @@ public:
     : sourceReg(sourceReg) {}
     Return() = default;
 
-    void accept(IRVisitor &visitor) override;
+    void accept(IRVisitor &visitor) override { visitor.visit(*this); };
 };
 
 
