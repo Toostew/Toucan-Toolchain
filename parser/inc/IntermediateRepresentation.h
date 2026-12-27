@@ -7,6 +7,7 @@
 
 #include <cstddef>
 
+
 #include "Node.h"
 
 //this file contains all of the classes for the Intermediate Representation (IR)
@@ -25,6 +26,26 @@ class CallIR;
 class Return;
 
 
+class IRVisitor {
+
+    virtual void visit(Const &c) = 0;
+    virtual void visit(Load &load) = 0;
+    virtual void visit(Store &store) = 0;
+    virtual void visit(Binary &binary) = 0;
+    virtual void visit(Unary &unary) = 0;
+    virtual void visit(Label &label) = 0;
+    virtual void visit(Jump &jump) = 0;
+    virtual void visit(Branch &branch) = 0;
+    virtual void visit(BranchZero &branchZero) = 0;
+    virtual void visit(CallIR &callIR) = 0;
+    virtual void visit(Return &r) = 0;
+
+
+
+
+    virtual ~IRVisitor() = default;
+};
+
 
 
 class IntermediateInstruction {
@@ -32,6 +53,7 @@ public:
 
     ~IntermediateInstruction() = default;
 
+    virtual void accept(IRVisitor &visitor) = 0;
 };
 
 class Const : public IntermediateInstruction {
@@ -41,6 +63,8 @@ public:
 
     Const(size_t destinationReg,int value)
     : destinationReg(destinationReg), value(value) {}
+
+    void accept(IRVisitor &visitor) override;
 };
 
 class Load : public IntermediateInstruction {
@@ -50,6 +74,8 @@ public:
 
     Load(size_t destinationReg, std::variant<VarDeclarationStatement*, std::string> variableKey)
     : destinationReg(destinationReg), VariableKey(variableKey) {}
+
+    void accept(IRVisitor &visitor) override;
 };
 
 class Store : public IntermediateInstruction {
@@ -59,6 +85,8 @@ public:
 
     Store(std::variant<VarDeclarationStatement*, std::string> variableKey, size_t sourceReg)
     : VariableKey(variableKey), sourceReg(sourceReg) {}
+
+    void accept(IRVisitor &visitor) override;
 };
 
 class Binary : public IntermediateInstruction {
@@ -70,6 +98,8 @@ public:
 
     Binary(BinaryOperator binaryOp, size_t destinationReg, size_t leftOperandReg, size_t rightOperandReg)
     : binaryOp(binaryOp), destinationReg(destinationReg),leftOperandReg(leftOperandReg), rightOperandReg(rightOperandReg) {}
+
+    void accept(IRVisitor &visitor) override;
 };
 
 class Unary : public IntermediateInstruction {
@@ -79,6 +109,8 @@ public:
     size_t operandReg;
     Unary(UnaryOperator unaryOp, size_t destinationReg, size_t operandReg)
     : unaryOp(unaryOp), destinationReg(destinationReg), operandReg(operandReg) {}
+
+    void accept(IRVisitor &visitor) override;
 };
 
 class Label : public IntermediateInstruction {
@@ -87,6 +119,8 @@ public:
 
     explicit Label(size_t label)
     : label(label) {}
+
+    void accept(IRVisitor &visitor) override;
 };
 
 class Jump : public IntermediateInstruction {
@@ -95,6 +129,8 @@ public:
 
     explicit Jump(size_t target)
     : target(target) {}
+
+    void accept(IRVisitor &visitor) override;
 };
 
 class Branch : public IntermediateInstruction {
@@ -106,6 +142,8 @@ public:
 
     Branch (BinaryOperator comparison, size_t leftOperandReg, size_t rightOperandReg, size_t target)
     : comparison(comparison), leftOperandReg(leftOperandReg), rightOperandReg(rightOperandReg), target(target) {}
+
+    void accept(IRVisitor &visitor) override;
 };
 
 class BranchZero : public IntermediateInstruction {
@@ -114,6 +152,8 @@ public:
     size_t target; //uses a different increment from regs
     BranchZero (BinaryOperator comparison, size_t sourceReg, size_t target)
     : sourceReg(sourceReg), target(target) {}
+
+    void accept(IRVisitor &visitor) override;
 };
 
 class CallIR : public IntermediateInstruction {
@@ -123,6 +163,8 @@ public:
     size_t destinationReg = 0; //optional, virtual regs start at v1, so v0 means doesn't exist
     CallIR(Function* function, std::vector<size_t> argRegs, size_t destinationReg)
     : function(function), argRegs(std::move(argRegs)), destinationReg(destinationReg) {}
+
+    void accept(IRVisitor &visitor) override;
 };
 
 class Return : public IntermediateInstruction {
@@ -130,8 +172,9 @@ public:
     size_t sourceReg = 0; //optional, virtual regs start at v1, so v0 means doesn't exist
     Return(size_t sourceReg)
     : sourceReg(sourceReg) {}
-
     Return() = default;
+
+    void accept(IRVisitor &visitor) override;
 };
 
 
@@ -157,6 +200,9 @@ public:
 
 
 };
+
+
+
 
 
 
