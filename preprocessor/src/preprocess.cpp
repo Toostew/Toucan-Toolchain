@@ -1,7 +1,7 @@
 //this is the preprocessor
 
 #include "preprocess.h"
-
+#include <cctype>
 
 
 //MacroTable
@@ -198,20 +198,7 @@ void PreProcessor::processFile(std::string inputFile, std::string outputFile){
 
 //checks if the char is a valid boundary char (to distinguish unique matches with substring matches)
 bool PreProcessor::isValidBoundary(char c) {
-	return c == ' '  ||
-		   c == '('  ||
-		   c == ')'  ||
-		   c == '\t' ||
-		   c == '+' ||
-		   c == '-' ||
-		   c == ';' ||
-		   c == '=' ||
-		   c == ',' ||
-		   c == '{' ||
-		   c == '}' ||
-		   c == '<' ||
-		   c == '>';
-
+	return !std::isalnum(static_cast<unsigned char>(c)) && c != '_';
 }
 
 

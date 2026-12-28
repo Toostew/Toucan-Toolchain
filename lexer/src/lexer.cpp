@@ -70,7 +70,7 @@ void Lexer::analyzeFile(std::string inputFile) {
 
                 //numbers are treated special, they must appear standalaone without any alphabet chars
                 //numbers that have alphabet chars are treated as a string
-                else if (std::isdigit(c)) {
+                else if (std::isdigit(c) && buffer.empty()) {
                     flushBuffer(buffer);
                     buffer += c;
                     pos++;
