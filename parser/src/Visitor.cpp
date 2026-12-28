@@ -898,10 +898,68 @@ void IRGenVisitor::visit(Block &block) {
 }
 
 void IRGenVisitor::visit(IfStatement &ifStatement) {
+    size_t elseLabel = ++currLabel;
+    size_t endLabel = ++currLabel;
+
+    //cond
+    ifStatement.ifCondition->accept(*this);
+    std::unique_ptr<IntermediateInstruction> ifInstruction;
+    if (ifStatement.ifStatementType == IfStatementType::IF) {
+        ifInstruction = std::make_unique<BranchZero>(resultReg, endLabel);
+    }
+    else {
+        // IFELSE, IFELSEIF
+        ifInstruction = std::make_unique<BranchZero>(resultReg, elseLabel);
+    }
+
+    //body
+    currFunction->instructions.push_back(std::move(ifInstruction));
+    ifStatement.ifBlock->accept(*this);
+    std::unique_ptr<IntermediateInstruction> jumpInstruction = std::make_unique<Jump>(endLabel);
+    currFunction->instructions.push_back(std::move(jumpInstruction));
+
+    //else label
+    std::unique_ptr<IntermediateInstruction> elseInstruction = std::make_unique<Label>(elseLabel);
+    currFunction->instructions.push_back(std::move(elseInstruction));
+
+    //else body
+    if (ifStatement.ifStatementType == IfStatementType::IFELSE) {
+        ifStatement.elseBlock->accept(*this);
+    }
+
+    //else if
+    if (ifStatement.ifStatementType == IfStatementType::IFELSEIF) {
+        ifStatement.elseIf->accept(*this);
+    }
+
+    //end
+    std::unique_ptr<IntermediateInstruction> endInstruction = std::make_unique<Label>(endLabel);
+    currFunction->instructions.push_back(std::move(endInstruction));
 
 }
 
 void IRGenVisitor::visit(ForStatement &forStatement) {
+    size_t condLabel = ++currLabel;
+    size_t breakLabel = ++currLabel;
+
+    //init, cond
+    forStatement.forInit->accept(*this);
+    std::unique_ptr<IntermediateInstruction> condInstruction = std::make_unique<Label>(condLabel);
+    currFunction->instructions.push_back(std::move(condInstruction));
+    forStatement.forCondition->accept(*this);
+    std::unique_ptr<IntermediateInstruction> branchInstruction = std::make_unique<BranchZero>(resultReg, breakLabel);
+    currFunction->instructions.push_back(std::move(branchInstruction));
+
+    //body, increment
+    forStatement.block->accept(*this);
+    forStatement.forIncrement->accept(*this);
+    std::unique_ptr<IntermediateInstruction> jumpInstruction = std::make_unique<Jump>(condLabel);
+    currFunction->instructions.push_back(std::move(jumpInstruction));
+
+    //end label
+    std::unique_ptr<IntermediateInstruction> breakInstruction = std::make_unique<Label>(breakLabel);
+    currFunction->instructions.push_back(std::move(breakInstruction));
+
 }
 
 void IRGenVisitor::visit(WhileStatement &whileStatement) {
