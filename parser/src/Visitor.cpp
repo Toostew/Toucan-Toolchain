@@ -1015,9 +1015,85 @@ void IRGenVisitor::visit(UnaryExpression &unaryExpression) {
 
 void IRGenVisitor::visit(BinaryExpression &binaryExpression) {
     std::unique_ptr<IntermediateInstruction> instruction;
-    if (binaryExpression.op == BinaryOperator::AND || binaryExpression.op == BinaryOperator::OR) {
-        //TODO: Fill this up
-    } else {
+    if (binaryExpression.op == BinaryOperator::AND) {
+        size_t result = ++currVirtualReg;
+        size_t falseLabel = ++currLabel;
+        size_t endLabel = ++currLabel;
+
+        //logic check, true, jump
+        binaryExpression.leftOperand->accept(*this);
+        std::unique_ptr<IntermediateInstruction> leftBranchInstruction = std::make_unique<BranchZero>(resultReg, falseLabel);
+        currFunction->instructions.push_back(std::move(leftBranchInstruction));
+        binaryExpression.rightOperand->accept(*this);
+        std::unique_ptr<IntermediateInstruction> rightBranchInstruction = std::make_unique<BranchZero>(resultReg, falseLabel);
+        currFunction->instructions.push_back(std::move(rightBranchInstruction));
+        std::unique_ptr<IntermediateInstruction> trueInstruction = std::make_unique<Const>(result, 1); //true
+        currFunction->instructions.push_back(std::move(trueInstruction));
+        std::unique_ptr<IntermediateInstruction> trueEndJump = std::make_unique<Jump>(endLabel);
+        currFunction->instructions.push_back(std::move(trueEndJump));
+
+        //false
+        std::unique_ptr<IntermediateInstruction> falseLabelInstruction = std::make_unique<Label>(falseLabel);
+        currFunction->instructions.push_back(std::move(falseLabelInstruction));
+        std::unique_ptr<IntermediateInstruction> falseInstruction = std::make_unique<Const>(result, 0); //false
+        currFunction->instructions.push_back(std::move(falseInstruction));
+
+        //end
+        std::unique_ptr<IntermediateInstruction> endLabelInstruction = std::make_unique<Label>(endLabel);
+        currFunction->instructions.push_back(std::move(endLabelInstruction));
+
+        resultReg = result;
+
+    }
+    else if (binaryExpression.op == BinaryOperator::OR) {
+        size_t result = ++currVirtualReg;
+        size_t falseLabel = ++currLabel;
+        size_t trueLabel = ++currLabel;
+        size_t checkRightLabel = ++currLabel;
+        size_t endLabel = ++currLabel;
+
+        //logic check, false, jump
+        binaryExpression.leftOperand->accept(*this);
+        std::unique_ptr<IntermediateInstruction> leftBranchInstruction = std::make_unique<BranchZero>(resultReg, checkRightLabel);
+        currFunction->instructions.push_back(std::move(leftBranchInstruction));
+        //past this point, must be true
+        std::unique_ptr<IntermediateInstruction> trueJumpLeftInstruction = std::make_unique<Jump>(trueLabel);
+        currFunction->instructions.push_back(std::move(trueJumpLeftInstruction));
+
+
+        std::unique_ptr<IntermediateInstruction> checkRightLabelInstruction = std::make_unique<Label>(checkRightLabel);
+        currFunction->instructions.push_back(std::move(checkRightLabelInstruction));
+        binaryExpression.rightOperand->accept(*this);
+        std::unique_ptr<IntermediateInstruction> rightBranchInstruction = std::make_unique<BranchZero>(resultReg, falseLabel); //both false, must be false
+        currFunction->instructions.push_back(std::move(rightBranchInstruction));
+        //past this point, must be true
+        std::unique_ptr<IntermediateInstruction> trueJumpRightInstruction = std::make_unique<Jump>(trueLabel);
+        currFunction->instructions.push_back(std::move(trueJumpRightInstruction));
+
+        //true
+        std::unique_ptr<IntermediateInstruction> trueLabelInstruction = std::make_unique<Label>(trueLabel);
+        currFunction->instructions.push_back(std::move(trueLabelInstruction));
+        std::unique_ptr<IntermediateInstruction> trueConstInstruction = std::make_unique<Const>(result, 1);
+        currFunction->instructions.push_back(std::move(trueConstInstruction));
+        std::unique_ptr<IntermediateInstruction> trueJumpEndInstruction = std::make_unique<Jump>(endLabel);
+        currFunction->instructions.push_back(std::move(trueJumpEndInstruction));
+
+        //false
+        std::unique_ptr<IntermediateInstruction> falseLabelInstruction = std::make_unique<Label>(falseLabel);
+        currFunction->instructions.push_back(std::move(falseLabelInstruction));
+        std::unique_ptr<IntermediateInstruction> falseConstInstruction = std::make_unique<Const>(result, 0);
+        currFunction->instructions.push_back(std::move(falseConstInstruction));
+        std::unique_ptr<IntermediateInstruction> falseJumpEndInstruction = std::make_unique<Jump>(endLabel);
+        currFunction->instructions.push_back(std::move(falseJumpEndInstruction));
+
+        //end
+        std::unique_ptr<IntermediateInstruction> endLabelInstruction = std::make_unique<Label>(endLabel);
+        currFunction->instructions.push_back(std::move(endLabelInstruction));
+
+
+        resultReg = result;
+    }
+    else {
         binaryExpression.leftOperand->accept(*this);
         size_t left = resultReg;
         binaryExpression.rightOperand->accept(*this);

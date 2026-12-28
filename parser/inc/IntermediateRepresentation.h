@@ -148,7 +148,7 @@ public:
 
 class Jump : public IntermediateInstruction {
 public:
-    size_t target; //uses a different increment from regs
+    size_t target; //uses label, not reg
 
     explicit Jump(size_t target)
     : target(target) {}
