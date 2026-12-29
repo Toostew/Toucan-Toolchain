@@ -5,7 +5,8 @@
 #ifndef NTR_TOOLCHAIN_IR_H
 #define NTR_TOOLCHAIN_IR_H
 
-#include <cstddef>
+
+#include <optional>
 
 
 #include "Node.h"
@@ -82,13 +83,14 @@ public:
 class IRRegisterAllocatorVisitor : public IRVisitor {
 public:
 
-    std::vector<VirtualRegOrderMD> virtualRegOrdering;
+    std::vector<std::optional<VirtualRegOrderMD>> virtualRegOrdering;
     size_t currLine = 0;
-    size_t currRegMax = 0;
 
 
-    void allocateRegisters(const IRProgram &irProgram, const size_t maxReg);
+    void allocateRegisters(IRProgram &irProgram);
     void addRegEntry(size_t reg);
+
+    void printRegAppearance(IRFunction &irFunction);
 
     void visit(Const &c) override;
     void visit(Load &load) override;
@@ -245,7 +247,8 @@ public:
     std::string functionName;
     std::vector<Param> parameters;
     std::vector<std::unique_ptr<IntermediateInstruction>> instructions;
-    size_t maxReg;
+    std::vector<VirtualRegOrderMD> virtualRegOrder; //filled in IRRegisterAllocatorVisitor
+    size_t maxReg = 0;
 
     IRFunction(std::string functionName, std::vector<Param> parameters)
     : functionName(std::move(functionName)), parameters(std::move(parameters)) {} ;

@@ -137,9 +137,15 @@ int main(int argc, char* argv[]) {
         irPrintVisitor.printIR(irGenVisitor.currIRProgram);
 
         //regAllocator
+        IRRegisterAllocatorVisitor registerAllocator = IRRegisterAllocatorVisitor();
+        registerAllocator.allocateRegisters(irGenVisitor.currIRProgram);
 
 
-        std::cout << irGenVisitor.currIRProgram.IRFunctions.back()->maxReg;
+
+        for (const auto& a : irGenVisitor.currIRProgram.IRFunctions) {
+            std::cout<< a->functionName << ":" << std::endl;
+            registerAllocator.printRegAppearance(*a);
+        }
     }
 
 

@@ -170,29 +170,63 @@ void IRPrintVisitor::visit(Return &r) {
 
 
 
-void IRRegisterAllocatorVisitor::allocateRegisters(const IRProgram &irProgram, const size_t maxReg) {
-    std::vector<VirtualRegOrderMD> tempVector(maxReg);
+void IRRegisterAllocatorVisitor::allocateRegisters(IRProgram &irProgram) {
+
     for (const auto& IRFunction : irProgram.IRFunctions) {
 
-        currLine = 0;
         virtualRegOrdering.clear(); //clear vector
+        virtualRegOrdering.resize(IRFunction->maxReg + 1); //resize to function, +1 since we ignore V0 at index 0, since maxReg is 0 inclusive
+
+
+        currLine = 0;
         for (const auto& instruction : IRFunction->instructions) {
             instruction->accept(*this);
             currLine++;
         }
-        //TODO: process and move data into IRFunction
-        //Move into vector, sort by start line
-
+        //check every element, aside from 0, none must be empty
+        IRFunction->virtualRegOrder.clear();
+        IRFunction->virtualRegOrder.resize(virtualRegOrdering.size());
+        for (size_t i = 1; i < virtualRegOrdering.size(); i++) {
+            if (virtualRegOrdering[i].has_value()) {
+                IRFunction->virtualRegOrder[i] = virtualRegOrdering[i].value();
+            } else {
+                std::cerr << "Virtual Reg Copy error!" << std::endl; //TODO: consolidate into proper error
+            }
+        }
 
     }
 }
-//TODO: replace with single pass vector allocation, unordered map is a redundant step
+
+//add
 void IRRegisterAllocatorVisitor::addRegEntry(size_t reg) {
     if (reg == 0) {
         return; // ignore v0, these are reserved for non-existent virtual regs (in non-assignment Calls and void Return)
     }
 
+    auto& tempMD = virtualRegOrdering[reg];
+    if (tempMD.has_value()) {
+        //already populated, must append
+        tempMD->end = currLine;
+    } else {
+        //not populated
+        virtualRegOrdering[reg] = VirtualRegOrderMD{reg, currLine, currLine};
+    }
 
+
+
+}
+
+
+void IRRegisterAllocatorVisitor::printRegAppearance(IRFunction &irFunction) {
+    size_t line = 1;
+    for (int i = 1; i < irFunction.virtualRegOrder.size(); i++) {
+        const auto& a = irFunction.virtualRegOrder[i];
+
+        std::cout << line << ") ";
+        printLR(false,a.virtualReg);
+        std:: cout << " : " << a.start << " - " << a.end << std::endl;
+        line++;
+    }
 }
 
 
