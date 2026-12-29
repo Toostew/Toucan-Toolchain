@@ -159,40 +159,95 @@ void IRPrintVisitor::visit(Return &r) {
 }
 
 
+
+
 //IRRegisterAllocator
 
 void IRRegisterAllocatorVisitor::allocateRegister(IRProgram &irProgram) {
+    for (const auto& IRFunction : irProgram.IRFunctions) {
+
+        currLine = 0;
+        virtualRegMap.clear(); //clear the temp map
+        for (const auto& instruction : IRFunction->instructions) {
+            instruction->accept(*this);
+            currLine++;
+        }
+        //TODO: process and move data into IRFunction
+
+    }
 }
 
+void IRRegisterAllocatorVisitor::addRegEntry(size_t reg) {
+    if (reg == 0) {
+        return; // ignore v0, these are reserved for non-existent virtual regs (in void Calls and void Return)
+    }
+
+    auto iter = virtualRegMap.find(reg);
+    if (iter != virtualRegMap.end()) {
+        //found, append
+        iter->second.end = currLine;
+    }
+    else {
+        //not found, add
+        VirtualRegOrderMD tempMD = {reg, currLine, currLine};
+        virtualRegMap.emplace(reg, tempMD);
+    }
+}
+
+
 void IRRegisterAllocatorVisitor::visit(Const &c) {
+    addRegEntry(c.destinationReg);
 }
 
 void IRRegisterAllocatorVisitor::visit(Load &load) {
+    addRegEntry(load.destinationReg);
 }
 
 void IRRegisterAllocatorVisitor::visit(Store &store) {
+    addRegEntry(store.sourceReg);
 }
 
 void IRRegisterAllocatorVisitor::visit(Binary &binary) {
+    addRegEntry(binary.destinationReg);
+    addRegEntry(binary.leftOperandReg);
+    addRegEntry(binary.rightOperandReg);
 }
 
 void IRRegisterAllocatorVisitor::visit(Unary &unary) {
+    addRegEntry(unary.destinationReg);
+    addRegEntry(unary.operandReg);
 }
 
 void IRRegisterAllocatorVisitor::visit(Label &label) {
+   //do nothing uses labels
 }
 
 void IRRegisterAllocatorVisitor::visit(Jump &jump) {
+    //do nothing, uses labels
 }
 
 void IRRegisterAllocatorVisitor::visit(Branch &branch) {
+    addRegEntry(branch.leftOperandReg);
+    addRegEntry(branch.rightOperandReg);
 }
 
 void IRRegisterAllocatorVisitor::visit(BranchZero &branchZero) {
+    addRegEntry(branchZero.sourceReg);
 }
 
 void IRRegisterAllocatorVisitor::visit(CallIR &callIR) {
+
+    addRegEntry(callIR.destinationReg);
+
+
+    for (const auto& argReg : callIR.argRegs) {
+            addRegEntry(argReg);
+        }
+
 }
 
 void IRRegisterAllocatorVisitor::visit(Return &r) {
+    addRegEntry(r.sourceReg);
+
+
 }

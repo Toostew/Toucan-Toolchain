@@ -80,9 +80,10 @@ class IRRegisterAllocatorVisitor : public IRVisitor {
 
     std::unordered_map<size_t, VirtualRegOrderMD> virtualRegMap;
     std::vector<VirtualRegOrderMD> virtualRegOrdering;
-
+    size_t currLine = 0;
 
     void allocateRegister(IRProgram &irProgram);
+    void addRegEntry(size_t reg);
 
     void visit(Const &c) override;
     void visit(Load &load) override;
