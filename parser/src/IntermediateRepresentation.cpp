@@ -157,3 +157,42 @@ void IRPrintVisitor::visit(Return &r) {
         std::cout << std::endl;
     }
 }
+
+
+//IRRegisterAllocator
+
+void IRRegisterAllocatorVisitor::allocateRegister(IRProgram &irProgram) {
+}
+
+void IRRegisterAllocatorVisitor::visit(Const &c) {
+}
+
+void IRRegisterAllocatorVisitor::visit(Load &load) {
+}
+
+void IRRegisterAllocatorVisitor::visit(Store &store) {
+}
+
+void IRRegisterAllocatorVisitor::visit(Binary &binary) {
+}
+
+void IRRegisterAllocatorVisitor::visit(Unary &unary) {
+}
+
+void IRRegisterAllocatorVisitor::visit(Label &label) {
+}
+
+void IRRegisterAllocatorVisitor::visit(Jump &jump) {
+}
+
+void IRRegisterAllocatorVisitor::visit(Branch &branch) {
+}
+
+void IRRegisterAllocatorVisitor::visit(BranchZero &branchZero) {
+}
+
+void IRRegisterAllocatorVisitor::visit(CallIR &callIR) {
+}
+
+void IRRegisterAllocatorVisitor::visit(Return &r) {
+}

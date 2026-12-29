@@ -28,6 +28,12 @@ class Return;
 class IRFunction;
 class IRProgram;
 
+typedef struct {
+    size_t virtualReg; //for use later in vector
+    size_t start; //first appearance in order
+    size_t end; //last appearance
+} VirtualRegOrderMD;
+
 
 class IRVisitor {
 public:
@@ -71,6 +77,9 @@ public:
 };
 
 class IRRegisterAllocatorVisitor : public IRVisitor {
+
+    std::unordered_map<size_t, VirtualRegOrderMD> virtualRegMap;
+    std::vector<VirtualRegOrderMD> virtualRegOrdering;
 
 
     void allocateRegister(IRProgram &irProgram);
