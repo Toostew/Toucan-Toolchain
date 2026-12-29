@@ -22,7 +22,7 @@ void IRPrintVisitor::printIndent() {
     }
 }
 
-void IRPrintVisitor::printLR(bool label, size_t no) {
+void printLR(bool label, size_t no) {
     if (label) {
         std::cout << "L" << no;
     } else {
@@ -78,9 +78,9 @@ void IRPrintVisitor::visit(Binary &binary) {
 
 void IRPrintVisitor::visit(Unary &unary) {
     printIndent();
-    IRPrintVisitor::printLR(false, unary.destinationReg);
+    printLR(false, unary.destinationReg);
     std::cout << " = " <<getUnaryOperator(unary.unaryOp);
-    IRPrintVisitor::printLR(false, unary.operandReg);
+    printLR(false, unary.operandReg);
     std::cout << std::endl;
 }
 
@@ -100,11 +100,11 @@ void IRPrintVisitor::visit(Jump &jump) {
 void IRPrintVisitor::visit(Branch &branch) {
     printIndent();
     std::cout << "Branch ";
-    IRPrintVisitor::printLR(false, branch.leftOperandReg);
+    printLR(false, branch.leftOperandReg);
     std::cout << " " << getBinaryOperator(branch.comparison) << " ";
-    IRPrintVisitor::printLR(false, branch.rightOperandReg);
+    printLR(false, branch.rightOperandReg);
     std::cout << " ";
-    IRPrintVisitor::printLR(true, branch.target);
+    printLR(true, branch.target);
     std::cout << std::endl;
 }
 
@@ -163,7 +163,7 @@ void IRPrintVisitor::visit(Return &r) {
 
 //IRRegisterAllocator
 
-void IRRegisterAllocatorVisitor::allocateRegister(IRProgram &irProgram) {
+void IRRegisterAllocatorVisitor::allocateRegisters(IRProgram &irProgram) {
     for (const auto& IRFunction : irProgram.IRFunctions) {
 
         currLine = 0;
@@ -179,7 +179,7 @@ void IRRegisterAllocatorVisitor::allocateRegister(IRProgram &irProgram) {
 
 void IRRegisterAllocatorVisitor::addRegEntry(size_t reg) {
     if (reg == 0) {
-        return; // ignore v0, these are reserved for non-existent virtual regs (in void Calls and void Return)
+        return; // ignore v0, these are reserved for non-existent virtual regs (in non-assignment Calls and void Return)
     }
 
     auto iter = virtualRegMap.find(reg);
@@ -193,6 +193,16 @@ void IRRegisterAllocatorVisitor::addRegEntry(size_t reg) {
         virtualRegMap.emplace(reg, tempMD);
     }
 }
+
+
+void IRRegisterAllocatorVisitor::printRegMap() {
+    for (const auto& pair : virtualRegMap ) {
+        printLR(false, pair.first);
+        std::cout << " : " << pair.second.start << " - " << pair.second.end;
+        std::cout << std::endl;
+    }
+}
+
 
 
 void IRRegisterAllocatorVisitor::visit(Const &c) {
@@ -236,10 +246,7 @@ void IRRegisterAllocatorVisitor::visit(BranchZero &branchZero) {
 }
 
 void IRRegisterAllocatorVisitor::visit(CallIR &callIR) {
-
     addRegEntry(callIR.destinationReg);
-
-
     for (const auto& argReg : callIR.argRegs) {
             addRegEntry(argReg);
         }
@@ -248,6 +255,4 @@ void IRRegisterAllocatorVisitor::visit(CallIR &callIR) {
 
 void IRRegisterAllocatorVisitor::visit(Return &r) {
     addRegEntry(r.sourceReg);
-
-
 }

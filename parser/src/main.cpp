@@ -136,6 +136,11 @@ int main(int argc, char* argv[]) {
         IRPrintVisitor irPrintVisitor = IRPrintVisitor();
         irPrintVisitor.printIR(irGenVisitor.currIRProgram);
 
+        //regAllocator
+        IRRegisterAllocatorVisitor irRegisterAllocatorVisitor = IRRegisterAllocatorVisitor();
+        irRegisterAllocatorVisitor.allocateRegisters(irGenVisitor.currIRProgram);
+        irRegisterAllocatorVisitor.printRegMap();
+
     }
 
 

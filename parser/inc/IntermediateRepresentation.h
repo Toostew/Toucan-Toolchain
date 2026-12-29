@@ -35,6 +35,8 @@ typedef struct {
 } VirtualRegOrderMD;
 
 
+void printLR(bool label, size_t no);
+
 class IRVisitor {
 public:
     virtual void visit(Const &c) = 0;
@@ -55,6 +57,7 @@ public:
     virtual ~IRVisitor() = default;
 };
 
+
 class IRPrintVisitor : public IRVisitor {
 public:
 
@@ -62,7 +65,7 @@ public:
 
     void printIR(IRProgram &irprogram);
     void printIndent();
-    void printLR(bool label, size_t no);
+
     void visit(Const &c) override;
     void visit(Load &load) override;
     void visit(Store &store) override;
@@ -77,13 +80,14 @@ public:
 };
 
 class IRRegisterAllocatorVisitor : public IRVisitor {
-
+public:
     std::unordered_map<size_t, VirtualRegOrderMD> virtualRegMap;
     std::vector<VirtualRegOrderMD> virtualRegOrdering;
     size_t currLine = 0;
 
-    void allocateRegister(IRProgram &irProgram);
+    void allocateRegisters(IRProgram &irProgram);
     void addRegEntry(size_t reg);
+    void printRegMap(); //prints map
 
     void visit(Const &c) override;
     void visit(Load &load) override;
