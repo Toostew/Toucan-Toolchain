@@ -81,13 +81,14 @@ public:
 
 class IRRegisterAllocatorVisitor : public IRVisitor {
 public:
-    std::unordered_map<size_t, VirtualRegOrderMD> virtualRegMap;
+
     std::vector<VirtualRegOrderMD> virtualRegOrdering;
     size_t currLine = 0;
+    size_t currRegMax = 0;
 
-    void allocateRegisters(IRProgram &irProgram);
+
+    void allocateRegisters(const IRProgram &irProgram, const size_t maxReg);
     void addRegEntry(size_t reg);
-    void printRegMap(); //prints map
 
     void visit(Const &c) override;
     void visit(Load &load) override;
@@ -244,6 +245,7 @@ public:
     std::string functionName;
     std::vector<Param> parameters;
     std::vector<std::unique_ptr<IntermediateInstruction>> instructions;
+    size_t maxReg;
 
     IRFunction(std::string functionName, std::vector<Param> parameters)
     : functionName(std::move(functionName)), parameters(std::move(parameters)) {} ;

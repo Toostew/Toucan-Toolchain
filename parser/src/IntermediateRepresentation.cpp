@@ -163,45 +163,40 @@ void IRPrintVisitor::visit(Return &r) {
 
 //IRRegisterAllocator
 
-void IRRegisterAllocatorVisitor::allocateRegisters(IRProgram &irProgram) {
+
+
+
+
+
+
+
+void IRRegisterAllocatorVisitor::allocateRegisters(const IRProgram &irProgram, const size_t maxReg) {
+    std::vector<VirtualRegOrderMD> tempVector(maxReg);
     for (const auto& IRFunction : irProgram.IRFunctions) {
 
         currLine = 0;
-        virtualRegMap.clear(); //clear the temp map
+        virtualRegOrdering.clear(); //clear vector
         for (const auto& instruction : IRFunction->instructions) {
             instruction->accept(*this);
             currLine++;
         }
         //TODO: process and move data into IRFunction
+        //Move into vector, sort by start line
+
 
     }
 }
-
+//TODO: replace with single pass vector allocation, unordered map is a redundant step
 void IRRegisterAllocatorVisitor::addRegEntry(size_t reg) {
     if (reg == 0) {
         return; // ignore v0, these are reserved for non-existent virtual regs (in non-assignment Calls and void Return)
     }
 
-    auto iter = virtualRegMap.find(reg);
-    if (iter != virtualRegMap.end()) {
-        //found, append
-        iter->second.end = currLine;
-    }
-    else {
-        //not found, add
-        VirtualRegOrderMD tempMD = {reg, currLine, currLine};
-        virtualRegMap.emplace(reg, tempMD);
-    }
+
 }
 
 
-void IRRegisterAllocatorVisitor::printRegMap() {
-    for (const auto& pair : virtualRegMap ) {
-        printLR(false, pair.first);
-        std::cout << " : " << pair.second.start << " - " << pair.second.end;
-        std::cout << std::endl;
-    }
-}
+
 
 
 

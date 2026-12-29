@@ -874,7 +874,7 @@ void IRGenVisitor::visit(Program &program) {
         currVirtualReg = 0; //reset VirtualReg
 
         function->accept(*this);
-
+        currIRProgram.IRFunctions.back()->maxReg = currVirtualReg; //set for use later by IRRegisterAllocator
     }
 }
 
