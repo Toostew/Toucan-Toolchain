@@ -2,7 +2,7 @@
  
 A from-scratch toolchain for a small C-like language, written in C++17 and targeting 32-bit RISC-V.
  
-> **Work in progress.** The front end and IR generation work for the whole language. The compiler does not emit assembly yet. See [Project status](#project-status).
+> **Work in progress.** The front end, IR generation and register allocation work. The compiler does not emit assembly yet. See [Project status](#project-status).
  
 ---
  
@@ -42,11 +42,11 @@ parser                  tokens -> AST                       [working]
    |
 semantic analysis       does the program make sense?        [working]
    |
-stack layout            where does each variable live?      [working]  
+stack layout            where does each variable live?      [working]
    |
 IR generation           tree -> flat instruction list       [working]
    |
-register allocation     virtual -> real registers           [planned]
+register allocation     virtual -> real registers           [working]
    |
 frame sizing            final stack frame size              [planned]
    |
@@ -71,7 +71,8 @@ The preprocessor, the lexer and the rest of the compiler are three separate exec
 | Semantic analysis | Works |
 | Stack layout | Slots are assigned for parameters and locals |
 | IR generation | Works for the whole language |
-| Register allocation onwards | Designed or planned, not written |
+| Register allocation | Live ranges, `t0`-`t4` assignment, spills and call saves |
+| Frame sizing onwards | Designed or planned, not written |
  
 ---
  
@@ -92,7 +93,7 @@ Then run the three stages in order:
 ./build/parser/parser program.lx
 ```
  
-The last step currently prints any errors and warnings, a dump of the syntax tree, the stack frame of each function, and the IR.
+The last step currently prints any errors and warnings, a dump of the syntax tree and the stack frame of each function. Then, for each function, it prints the IR, the live range of every virtual register, the register it was given, and what has to be saved around each call.
  
 ---
  
@@ -215,7 +216,12 @@ Passes over the tree use the **visitor pattern**. Each pass is its own class, an
 | `VariableVisitor` | Lays out stack slots and finds calls |
 | `IRGenVisitor` | Generates the IR |
  
-The IR has its own, separate visitor interface, `IRVisitor`, used by `IRPrintVisitor` to print it.
+The IR has its own, separate visitor interface, `IRVisitor`:
+ 
+| IR visitor | Job |
+|---|---|
+| `IRPrintVisitor` | Prints the IR with instruction numbers |
+| `IRRegisterAllocatorVisitor` | Finds live ranges and assigns registers |
  
 Here's the dump for `add`:
  
@@ -362,18 +368,56 @@ L2:
  
 ---
  
+## Register allocation
+ 
+The IR uses as many virtual registers as it likes. The hardware doesn't, so this stage decides where each one really lives. It uses **linear scan**.
+ 
+**1. Find live ranges.** Walk a function's instructions once. A virtual register's range starts at the first instruction that mentions it and ends at the last.
+ 
+**2. Sort by start,** then go through the ranges in order:
+ 
+- Registers whose range has ended are freed. A value's last reader can reuse its register for the result.
+- If one of `t0`-`t4` is free, the new value takes it.
+- If none is free, the new value **spills**: it gets a numbered stack slot instead.
+ 
+**3. Record call saves.** A called function may overwrite any `t` register. For each call, the allocator notes which values are in one *and* are still needed afterwards.
+ 
+In `n * factorial(n - 1)`, the left `n` is loaded before the call and used after it:
+ 
+```
+ 9)  V5 = Load n                  t3
+10)  V6 = Load n                  t4
+11)  V7 = const 1                 t2
+12)  V8 = V6 MINUS V7             t2
+13)  V9 = Call factorial(V8)      t2
+14)  V10 = V5 MULTIPLY V9         t2
+```
+ 
+Only `V5` has to be saved around the call at instruction 13. `V8` is used up by the call, and `V9` doesn't exist until it returns.
+ 
+The results are kept per function:
+ 
+| Data | Answers |
+|---|---|
+| `tempRegMap` | Where does this virtual register live? |
+| `clobberedRegMap` | What is saved around the call at this instruction? |
+| `spillCount` | How many spill slots does the frame need? |
+ 
+A call with nothing to save has either an empty list or no entry at all.
+ 
+Keeping it simple has costs. The value that spills is always the newest one, even if an older one lives longer, and spill slots are never reused.
+ 
+---
+ 
 ## Back end
  
 *Designed, not yet written.*
  
-### Register allocation
+### Registers
  
-- `t0`-`t4` hold values.
-- `t5` and `t6` are reserved as scratch registers.
+- `t5` and `t6` are reserved as scratch registers, for moving spilled values in and out.
 - `a0`-`a7` are never in the allocation pool.
 - Variables are **not** virtual registers. They live in their slots and are loaded when needed.
-- When no register is free, a value spills to a stack slot.
-- Live registers are saved around calls.
  
 ### Code generation
  
@@ -385,10 +429,10 @@ L2:
  
 ### Frame size
  
-The final size is only known **after** register allocation, because spills need slots too:
+The final size is only known **after** register allocation, because spills and call saves need slots too:
  
 ```
-frame = roundUp16(header + 4 * (params + locals + peak spill slots))
+frame = roundUp16(header + 4 * (params + locals + spill slots + most values saved by one call))
 ```
  
 Rounding to 16 bytes is required by the RISC-V calling convention.
@@ -421,15 +465,14 @@ I plan to start with GNU's assembler, and write my own linker and loader.
 | A separate IR | Lowering, allocation and emission are separate problems | One more representation to maintain |
 | IR classes under a common parent | Consistent with the AST | More boilerplate than `std::variant` |
 | Variables stay in memory | Simple, predictable allocation | Many redundant loads and stores |
+| Linear scan | One pass over sorted ranges, easy to follow | Weaker choices than graph colouring |
 | Correct IR first, optimise later | Every node is lowered the same simple way | Redundant jumps and extra comparisons |
  
 ---
  
 ## Known issues
  
-- **Identifiers can't contain digits.** `x1` is split into `x` and `1`, which gives a syntax error.
-- Macros aren't expanded when next to `*`, `/`, `!`, `&` or `|` (as in `2*SIZE`).
-- A macro's expansion can be expanded again by a later macro.
+- A macro used inside another macro's expansion may or may not be expanded, depending on internal ordering.
 - Only `//` comments are supported, and `//` is treated as a comment wherever it appears.
 - Semantic errors don't stop the pipeline (kept that way for debugging): layout and IR generation still run, and the exit code is still 0.
 - Syntax errors end the parser with an uncaught exception.
@@ -438,7 +481,7 @@ I plan to start with GNU's assembler, and write my own linker and loader.
  
 ## Roadmap
  
-1. Register allocation and frame sizing.
+1. Frame sizing.
 2. Assembly emission, checked with GNU tools.
 3. Linker and loader.
 4. **v2:**
@@ -446,7 +489,8 @@ I plan to start with GNU's assembler, and write my own linker and loader.
    - fuse comparisons into `Branch`
    - remove redundant jumps and unused labels
    - add an `emit` helper to the IR generator
-   - optimisation passes
+   - reuse spill slots
+   - optimisation passes, including deliberate use of callee-saved registers
  
 ---
  
@@ -460,4 +504,5 @@ parser/          parser, AST, visitors, and the grammar
 ```
  
 Each stage also has a `readme.txt` with my notes on its design and the C++ I learnt along the way.
+ 
  
