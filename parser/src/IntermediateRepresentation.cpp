@@ -3,6 +3,9 @@
 //
 
 #include "IntermediateRepresentation.h"
+
+#include <algorithm>
+
 #include "Visitor.h"
 
 void IRPrintVisitor::printIR(IRProgram &irprogram) {
@@ -193,6 +196,14 @@ void IRRegisterAllocatorVisitor::allocateRegisters(IRProgram &irProgram) {
                 std::cerr << "Virtual Reg Copy error!" << std::endl; //TODO: consolidate into proper error
             }
         }
+        std::sort(IRFunction->virtualRegOrder.begin(), IRFunction->virtualRegOrder.end(),[](const VirtualRegOrderMD& a, const VirtualRegOrderMD& b) {
+            if (a.start != b.start) {
+                return a.start < b.start;
+            } else {
+                return a.virtualReg < b.virtualReg;
+            }
+
+        });
 
     }
 }
