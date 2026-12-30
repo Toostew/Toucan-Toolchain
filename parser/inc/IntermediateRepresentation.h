@@ -6,6 +6,7 @@
 #define NTR_TOOLCHAIN_IR_H
 
 
+#include <map>
 #include <optional>
 
 
@@ -33,13 +34,11 @@ typedef struct {
     size_t virtualReg; //for use later in vector
     size_t start; //first appearance in order
     size_t end; //last appearance
-    bool isCall;
 } VirtualRegOrderMD; //used in virtualRegOrdering vector
 
 typedef struct {
     bool isSpill;
     size_t tempReg; //actual reg range t0-t4
-    bool isCall; // for calls
 } TempRegMapMD; //used in tempRegMap map
 
 typedef struct { //TODO: consolidate these structs so they're much less confusing
@@ -101,10 +100,12 @@ public:
 
     std::vector<std::optional<VirtualRegOrderMD>> virtualRegOrdering; //TODO: rename for better clarity against IRFunctions::virtualRegOrder
     size_t currLine = 0;
+    std::vector<size_t> callRegLines;
 
     void allocateRegisters(IRProgram &irProgram);
-    void addRegEntry(size_t reg, bool isCall);
+    void addRegEntry(size_t reg);
     void regTempMapping(IRFunction &irFunction);
+
 
     void printTempRegAppearance(IRFunction &irFunction);
     void printRegAppearance(IRFunction &irFunction);
@@ -266,8 +267,9 @@ public:
     std::vector<Param> parameters;
     std::vector<std::unique_ptr<IntermediateInstruction>> instructions;
     std::vector<VirtualRegOrderMD> virtualRegOrder; //filled in IRRegisterAllocatorVisitor
-    std::unordered_map<size_t, TempRegMapMD> tempRegMap;
-    std::vector<ActiveRegMD> clobberedByCallRegs;
+    std::unordered_map<size_t, TempRegMapMD> tempRegMap; //filled by IRRegisterAllocatorVisitor::regTempMapping
+    std::unordered_map<size_t, std::vector<size_t>> clobberedRegMap; //key : virtualReg, value: vector of
+
     size_t maxReg = 0; //filled during IRGen
     size_t spillCount = 0; //number of spills, filed in IRRegisterAllocatorVisitor
 

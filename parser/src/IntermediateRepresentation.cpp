@@ -182,6 +182,7 @@ void IRRegisterAllocatorVisitor::allocateRegisters(IRProgram &irProgram) {
 
 
         currLine = 0;
+        callRegLines.clear();
         for (const auto& instruction : IRFunction->instructions) {
             instruction->accept(*this);
             currLine++;
@@ -210,7 +211,7 @@ void IRRegisterAllocatorVisitor::allocateRegisters(IRProgram &irProgram) {
 }
 
 //add
-void IRRegisterAllocatorVisitor::addRegEntry(size_t reg, bool isCall) {
+void IRRegisterAllocatorVisitor::addRegEntry(size_t reg) {
     if (reg == 0) {
         return; // ignore v0, these are reserved for non-existent virtual regs (in non-assignment Calls and void Return)
     }
@@ -221,7 +222,7 @@ void IRRegisterAllocatorVisitor::addRegEntry(size_t reg, bool isCall) {
         tempMD->end = currLine;
     } else {
         //not populated
-        virtualRegOrdering[reg] = VirtualRegOrderMD{reg, currLine, currLine, isCall};
+        virtualRegOrdering[reg] = VirtualRegOrderMD{reg, currLine, currLine};
     }
 
 
@@ -236,9 +237,27 @@ void IRRegisterAllocatorVisitor::regTempMapping(IRFunction &irFunction) {
 
 
 
-    //go down virtualRegOrder
-    //TODO: read more on iterators and how to use them
+
+    size_t currCall = 0;
     for (const auto& vReg : irFunction.virtualRegOrder) {
+
+        while (currCall < callRegLines.size() && callRegLines.at(currCall) <= vReg.start) {
+            //every value in activeRegs will be clobbered, must save
+
+            std::vector<size_t> tempVec;
+            for (const auto& activeReg : activeRegs) {
+                if (activeReg.end > callRegLines.at(currCall)) {
+                    tempVec.push_back(activeReg.virtualReg);
+                }
+
+            }
+            irFunction.clobberedRegMap.emplace(callRegLines.at(currCall),std::move(tempVec));
+
+            currCall++;
+        }
+
+
+
         //check all activeRegs, free dead regs
         for (auto it = activeRegs.begin(); it != activeRegs.end();) {
             if (it->end <= vReg.start) {
@@ -250,26 +269,19 @@ void IRRegisterAllocatorVisitor::regTempMapping(IRFunction &irFunction) {
         }
 
 
-        if (vReg.isCall && !activeRegs.empty()) {
-            //all active regs at this point are prone to clobber by call
-            for (const auto& tReg : activeRegs) {
-                irFunction.clobberedByCallRegs.push_back(tReg);
-            }
-        }
+
 
         if (!availableTemps.empty()) {
-
-
             //temps available, vulnerable to calls.
             size_t tempReg = availableTemps.back(); //claim an available register
             availableTemps.pop_back();
             activeRegs.push_back(ActiveRegMD{vReg.virtualReg, tempReg, vReg.start, vReg.end});
-            irFunction.tempRegMap.emplace(vReg.virtualReg,TempRegMapMD{false,tempReg,vReg.isCall});
+            irFunction.tempRegMap.emplace(vReg.virtualReg,TempRegMapMD{false,tempReg});
 
 
         } else {
             //no available temps, regs are spilled into memory, hence naturally immune to clobber by Call
-            irFunction.tempRegMap.emplace(vReg.virtualReg,TempRegMapMD{true,spillNum,vReg.isCall}); //10 is a arbitrary false reg number outside the temp range of t0 - t6
+            irFunction.tempRegMap.emplace(vReg.virtualReg,TempRegMapMD{true,spillNum}); //10 is a arbitrary false reg number outside the temp range of t0 - t6
             spillNum++;
         }
 
@@ -282,13 +294,6 @@ void IRRegisterAllocatorVisitor::regTempMapping(IRFunction &irFunction) {
 void IRRegisterAllocatorVisitor::printTempRegAppearance(IRFunction &irFunction) {
     std::cout << irFunction.functionName << "():      spills: " << irFunction.spillCount<<std::endl;
 
-    if (!irFunction.clobberedByCallRegs.empty()) {
-        std::cout << "Clobbered by calls:";
-        for (const auto& a : irFunction.clobberedByCallRegs) {
-            std::cout << " t" << a.tempReg << "(v" << a.virtualReg << ")";
-        }
-        std::cout << std::endl;
-    }
 
     for (const auto& a : irFunction.tempRegMap) {
         std::cout << "v" << a.first << ": ";
@@ -298,9 +303,7 @@ void IRRegisterAllocatorVisitor::printTempRegAppearance(IRFunction &irFunction) 
             //is not a spill
             std::cout << "t" << a.second.tempReg;
         }
-        if (a.second.isCall) {
-            std::cout<<"  (call)";
-        }
+
 
         std::cout << std::endl;
     }
@@ -315,9 +318,7 @@ void IRRegisterAllocatorVisitor::printRegAppearance(IRFunction &irFunction) {
         std::cout << line << ") ";
         printLR(false,a.virtualReg);
         std:: cout << " : " << a.start << " - " << a.end;
-        if (a.isCall) {
-            std::cout << "     (Call)";
-        }
+
         std::cout << std::endl;
         line++;
     }
@@ -329,26 +330,26 @@ void IRRegisterAllocatorVisitor::printRegAppearance(IRFunction &irFunction) {
 
 
 void IRRegisterAllocatorVisitor::visit(Const &c) {
-    addRegEntry(c.destinationReg, false);
+    addRegEntry(c.destinationReg);
 }
 
 void IRRegisterAllocatorVisitor::visit(Load &load) {
-    addRegEntry(load.destinationReg, false);
+    addRegEntry(load.destinationReg);
 }
 
 void IRRegisterAllocatorVisitor::visit(Store &store) {
-    addRegEntry(store.sourceReg, false);
+    addRegEntry(store.sourceReg);
 }
 
 void IRRegisterAllocatorVisitor::visit(Binary &binary) {
-    addRegEntry(binary.destinationReg, false);
-    addRegEntry(binary.leftOperandReg, false);
-    addRegEntry(binary.rightOperandReg, false);
+    addRegEntry(binary.destinationReg);
+    addRegEntry(binary.leftOperandReg);
+    addRegEntry(binary.rightOperandReg);
 }
 
 void IRRegisterAllocatorVisitor::visit(Unary &unary) {
-    addRegEntry(unary.destinationReg, false);
-    addRegEntry(unary.operandReg, false);
+    addRegEntry(unary.destinationReg);
+    addRegEntry(unary.operandReg);
 }
 
 void IRRegisterAllocatorVisitor::visit(Label &label) {
@@ -360,22 +361,23 @@ void IRRegisterAllocatorVisitor::visit(Jump &jump) {
 }
 
 void IRRegisterAllocatorVisitor::visit(Branch &branch) {
-    addRegEntry(branch.leftOperandReg, false);
-    addRegEntry(branch.rightOperandReg, false);
+    addRegEntry(branch.leftOperandReg);
+    addRegEntry(branch.rightOperandReg);
 }
 
 void IRRegisterAllocatorVisitor::visit(BranchZero &branchZero) {
-    addRegEntry(branchZero.sourceReg, false);
+    addRegEntry(branchZero.sourceReg);
 }
 
 void IRRegisterAllocatorVisitor::visit(CallIR &callIR) {
-    addRegEntry(callIR.destinationReg, true);
+    addRegEntry(callIR.destinationReg);
     for (const auto& argReg : callIR.argRegs) {
-            addRegEntry(argReg, false);
-        }
+            addRegEntry(argReg);
+    }
+    callRegLines.push_back(currLine); //this currentLine is a call
 
 }
 
 void IRRegisterAllocatorVisitor::visit(Return &r) {
-    addRegEntry(r.sourceReg, true);
+    addRegEntry(r.sourceReg);
 }
