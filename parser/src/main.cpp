@@ -134,23 +134,29 @@ int main(int argc, char* argv[]) {
 
         //print IR
         IRPrintVisitor irPrintVisitor = IRPrintVisitor();
-        irPrintVisitor.printIR(irGenVisitor.currIRProgram);
+
 
         //regAllocator
         IRRegisterAllocatorVisitor registerAllocator = IRRegisterAllocatorVisitor();
         registerAllocator.allocateRegisters(irGenVisitor.currIRProgram);
 
-
-
         for (const auto& a : irGenVisitor.currIRProgram.IRFunctions) {
             std::cout<< a->functionName << ":" << std::endl;
+            std::cout << "--Instructions--" << std::endl;
+            irPrintVisitor.printIR(*a);
+            std::cout << "--Virtual Reg Appearance Order--" << std::endl;
             registerAllocator.printRegAppearance(*a);
+            std::cout << "--Virtual -> TemporaryReg mapping--" << std::endl;
+            registerAllocator.printTempRegAppearance(*a);
+            std::cout << "--Clobbers--" << std::endl;
+            registerAllocator.printClobbers(*a);
+            std::cout << std::endl;
+            std::cout << std::endl;
         }
 
-        std::cout << "--register allocations--" << std::endl;
-        for (const auto& a : irGenVisitor.currIRProgram.IRFunctions) {
-            registerAllocator.printTempRegAppearance(*a);
-        }
+
+
+
 
 
     }

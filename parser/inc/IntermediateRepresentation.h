@@ -78,8 +78,10 @@ class IRPrintVisitor : public IRVisitor {
 public:
 
     int indent = 0;
+    int currLine = 0;
 
-    void printIR(IRProgram &irprogram);
+    void printIR(IRFunction &irFunction);
+    void printLinNum();
     void printIndent();
 
     void visit(Const &c) override;
@@ -109,6 +111,7 @@ public:
 
     void printTempRegAppearance(IRFunction &irFunction);
     void printRegAppearance(IRFunction &irFunction);
+    void printClobbers(IRFunction &irFunction);
 
 
     void visit(Const &c) override;
@@ -130,7 +133,7 @@ public:
 class IntermediateInstruction {
 public:
 
-    ~IntermediateInstruction() = default;
+    virtual ~IntermediateInstruction() = default;
 
     virtual void accept(IRVisitor &visitor) = 0;
 };
@@ -268,7 +271,7 @@ public:
     std::vector<std::unique_ptr<IntermediateInstruction>> instructions;
     std::vector<VirtualRegOrderMD> virtualRegOrder; //filled in IRRegisterAllocatorVisitor
     std::unordered_map<size_t, TempRegMapMD> tempRegMap; //filled by IRRegisterAllocatorVisitor::regTempMapping
-    std::unordered_map<size_t, std::vector<size_t>> clobberedRegMap; //key : virtualReg, value: vector of
+    std::unordered_map<size_t, std::vector<size_t>> clobberedRegMap; //key : index of call, value: vector of
 
     size_t maxReg = 0; //filled during IRGen
     size_t spillCount = 0; //number of spills, filed in IRRegisterAllocatorVisitor

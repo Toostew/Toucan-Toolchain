@@ -8,15 +8,16 @@
 
 #include "Visitor.h"
 
-void IRPrintVisitor::printIR(IRProgram &irprogram) {
-    for (const auto& IRFunction : irprogram.IRFunctions) {
-        std::cout << "Function: " << IRFunction->functionName << std::endl;
+void IRPrintVisitor::printIR(IRFunction &irFunction) {
+
+        currLine = 0;
+        std::cout << "Function: " << irFunction.functionName << std::endl;
         indent++;
-        for (const auto& instruction : IRFunction->instructions) {
+        for (const auto& instruction : irFunction.instructions) {
             instruction->accept(*this);
         }
         indent--;
-    }
+
 }
 
 void IRPrintVisitor::printIndent() {
@@ -33,15 +34,22 @@ void printLR(bool label, size_t no) {
     }
 }
 
+void IRPrintVisitor::printLinNum() {
+    std::cout << currLine << ")";
+}
 
 
 void IRPrintVisitor::visit(Const &c) {
+    printLinNum();
+    currLine++;
     printIndent();
     printLR(false, c.destinationReg);
     std::cout << " = const " << c.value << std::endl;
 }
 
 void IRPrintVisitor::visit(Load &load) {
+    printLinNum();
+    currLine++;
     printIndent();
     printLR(false, load.destinationReg);
     std::cout << " = Load ";
@@ -55,6 +63,8 @@ void IRPrintVisitor::visit(Load &load) {
 }
 
 void IRPrintVisitor::visit(Store &store) {
+    printLinNum();
+    currLine++;
     printIndent();
     std::cout << "Store ";
     if (std::holds_alternative<VarDeclarationStatement*>(store.VariableKey)) {
@@ -70,6 +80,8 @@ void IRPrintVisitor::visit(Store &store) {
 }
 
 void IRPrintVisitor::visit(Binary &binary) {
+    printLinNum();
+    currLine++;
     printIndent();
     printLR(false, binary.destinationReg);
     std::cout << " = ";
@@ -80,6 +92,8 @@ void IRPrintVisitor::visit(Binary &binary) {
 }
 
 void IRPrintVisitor::visit(Unary &unary) {
+    printLinNum();
+    currLine++;
     printIndent();
     printLR(false, unary.destinationReg);
     std::cout << " = " <<getUnaryOperator(unary.unaryOp);
@@ -88,12 +102,16 @@ void IRPrintVisitor::visit(Unary &unary) {
 }
 
 void IRPrintVisitor::visit(Label &label) {
+    printLinNum();
+    currLine++;
     printLR(true, label.label);
     std::cout << ": " << std::endl;
     //indent here supposedly
 }
 
 void IRPrintVisitor::visit(Jump &jump) {
+    printLinNum();
+    currLine++;
     printIndent();
     std::cout << "Jump ";
     printLR(true, jump.target);
@@ -101,6 +119,8 @@ void IRPrintVisitor::visit(Jump &jump) {
 }
 
 void IRPrintVisitor::visit(Branch &branch) {
+    printLinNum();
+    currLine++;
     printIndent();
     std::cout << "Branch ";
     printLR(false, branch.leftOperandReg);
@@ -112,6 +132,8 @@ void IRPrintVisitor::visit(Branch &branch) {
 }
 
 void IRPrintVisitor::visit(BranchZero &branchZero) {
+    printLinNum();
+    currLine++;
     printIndent();
     std::cout << "BranchZero ";
     printLR(false, branchZero.sourceReg);
@@ -121,6 +143,8 @@ void IRPrintVisitor::visit(BranchZero &branchZero) {
 }
 
 void IRPrintVisitor::visit(CallIR &callIR) {
+    printLinNum();
+    currLine++;
     printIndent();
     if (callIR.destinationReg != 0) {
         // non-void
@@ -149,6 +173,8 @@ void IRPrintVisitor::visit(CallIR &callIR) {
 }
 
 void IRPrintVisitor::visit(Return &r) {
+    printLinNum();
+    currLine++;
     printIndent();
     if (r.sourceReg == 0) {
         // void return
@@ -292,9 +318,6 @@ void IRRegisterAllocatorVisitor::regTempMapping(IRFunction &irFunction) {
 
 
 void IRRegisterAllocatorVisitor::printTempRegAppearance(IRFunction &irFunction) {
-    std::cout << irFunction.functionName << "():      spills: " << irFunction.spillCount<<std::endl;
-
-
     for (const auto& a : irFunction.tempRegMap) {
         std::cout << "v" << a.first << ": ";
         if (a.second.isSpill) {
@@ -324,6 +347,16 @@ void IRRegisterAllocatorVisitor::printRegAppearance(IRFunction &irFunction) {
     }
 }
 
+
+
+void IRRegisterAllocatorVisitor::printClobbers(IRFunction &irFunction) {
+    for (const auto& a : irFunction.clobberedRegMap) {
+        std::cout<< "line "  << a.first << ":" << std::endl;
+        for (const auto& vReg : a.second) {
+            std::cout << "v" << vReg << std::endl;
+        }
+    }
+}
 
 
 
@@ -374,7 +407,7 @@ void IRRegisterAllocatorVisitor::visit(CallIR &callIR) {
     for (const auto& argReg : callIR.argRegs) {
             addRegEntry(argReg);
     }
-    callRegLines.push_back(currLine); //this currentLine is a call
+    callRegLines.push_back(currLine); //this currentLine is a call.
 
 }
 
