@@ -33,11 +33,13 @@ typedef struct {
     size_t virtualReg; //for use later in vector
     size_t start; //first appearance in order
     size_t end; //last appearance
+    bool isCall;
 } VirtualRegOrderMD; //used in virtualRegOrdering vector
 
 typedef struct {
     bool isSpill;
     size_t tempReg; //actual reg range t0-t4
+    bool isCall; // for calls
 } TempRegMapMD; //used in tempRegMap map
 
 typedef struct { //TODO: consolidate these structs so they're much less confusing
@@ -100,9 +102,8 @@ public:
     std::vector<std::optional<VirtualRegOrderMD>> virtualRegOrdering; //TODO: rename for better clarity against IRFunctions::virtualRegOrder
     size_t currLine = 0;
 
-
     void allocateRegisters(IRProgram &irProgram);
-    void addRegEntry(size_t reg);
+    void addRegEntry(size_t reg, bool isCall);
     void regTempMapping(IRFunction &irFunction);
 
     void printTempRegAppearance(IRFunction &irFunction);
