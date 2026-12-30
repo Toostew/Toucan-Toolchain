@@ -250,12 +250,25 @@ void IRRegisterAllocatorVisitor::regTempMapping(IRFunction &irFunction) {
         }
 
 
+        if (vReg.isCall && !activeRegs.empty()) {
+            //all active regs at this point are prone to clobber by call
+            for (const auto& tReg : activeRegs) {
+                irFunction.clobberedByCallRegs.push_back(tReg);
+            }
+        }
+
         if (!availableTemps.empty()) {
+
+
+            //temps available, vulnerable to calls.
             size_t tempReg = availableTemps.back(); //claim an available register
             availableTemps.pop_back();
             activeRegs.push_back(ActiveRegMD{vReg.virtualReg, tempReg, vReg.start, vReg.end});
             irFunction.tempRegMap.emplace(vReg.virtualReg,TempRegMapMD{false,tempReg,vReg.isCall});
+
+
         } else {
+            //no available temps, regs are spilled into memory, hence naturally immune to clobber by Call
             irFunction.tempRegMap.emplace(vReg.virtualReg,TempRegMapMD{true,spillNum,vReg.isCall}); //10 is a arbitrary false reg number outside the temp range of t0 - t6
             spillNum++;
         }
@@ -268,6 +281,15 @@ void IRRegisterAllocatorVisitor::regTempMapping(IRFunction &irFunction) {
 
 void IRRegisterAllocatorVisitor::printTempRegAppearance(IRFunction &irFunction) {
     std::cout << irFunction.functionName << "():      spills: " << irFunction.spillCount<<std::endl;
+
+    if (!irFunction.clobberedByCallRegs.empty()) {
+        std::cout << "Clobbered by calls:";
+        for (const auto& a : irFunction.clobberedByCallRegs) {
+            std::cout << " t" << a.tempReg << "(v" << a.virtualReg << ")";
+        }
+        std::cout << std::endl;
+    }
+
     for (const auto& a : irFunction.tempRegMap) {
         std::cout << "v" << a.first << ": ";
         if (a.second.isSpill) {
@@ -279,8 +301,10 @@ void IRRegisterAllocatorVisitor::printTempRegAppearance(IRFunction &irFunction) 
         if (a.second.isCall) {
             std::cout<<"  (call)";
         }
+
         std::cout << std::endl;
     }
+
 }
 
 void IRRegisterAllocatorVisitor::printRegAppearance(IRFunction &irFunction) {
@@ -349,7 +373,7 @@ void IRRegisterAllocatorVisitor::visit(CallIR &callIR) {
     for (const auto& argReg : callIR.argRegs) {
             addRegEntry(argReg, false);
         }
-    callIndexes.push_back(currLine);
+
 }
 
 void IRRegisterAllocatorVisitor::visit(Return &r) {

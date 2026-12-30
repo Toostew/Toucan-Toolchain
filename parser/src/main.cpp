@@ -151,6 +151,8 @@ int main(int argc, char* argv[]) {
         for (const auto& a : irGenVisitor.currIRProgram.IRFunctions) {
             registerAllocator.printTempRegAppearance(*a);
         }
+
+
     }
 
 

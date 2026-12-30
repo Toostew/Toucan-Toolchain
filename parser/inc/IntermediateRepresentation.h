@@ -267,6 +267,7 @@ public:
     std::vector<std::unique_ptr<IntermediateInstruction>> instructions;
     std::vector<VirtualRegOrderMD> virtualRegOrder; //filled in IRRegisterAllocatorVisitor
     std::unordered_map<size_t, TempRegMapMD> tempRegMap;
+    std::vector<ActiveRegMD> clobberedByCallRegs;
     size_t maxReg = 0; //filled during IRGen
     size_t spillCount = 0; //number of spills, filed in IRRegisterAllocatorVisitor
 
