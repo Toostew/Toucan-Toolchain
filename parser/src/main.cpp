@@ -146,6 +146,11 @@ int main(int argc, char* argv[]) {
             std::cout<< a->functionName << ":" << std::endl;
             registerAllocator.printRegAppearance(*a);
         }
+
+        std::cout << "--register allocations--" << std::endl;
+        for (const auto& a : irGenVisitor.currIRProgram.IRFunctions) {
+            registerAllocator.printTempRegAppearance(*a);
+        }
     }
 
 

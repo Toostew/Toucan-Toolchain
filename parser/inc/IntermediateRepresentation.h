@@ -33,7 +33,21 @@ typedef struct {
     size_t virtualReg; //for use later in vector
     size_t start; //first appearance in order
     size_t end; //last appearance
-} VirtualRegOrderMD;
+} VirtualRegOrderMD; //used in virtualRegOrdering vector
+
+typedef struct {
+    bool isSpill;
+    size_t tempReg; //actual reg range t0-t4
+} TempRegMapMD; //used in tempRegMap map
+
+typedef struct { //TODO: consolidate these structs so they're much less confusing
+    size_t virtualReg; //for use later in vector
+    size_t tempReg; //actual reg range t0-t4
+    size_t start; //first appearance in order
+    size_t end; //last appearance
+} ActiveRegMD;
+
+
 
 
 void printLR(bool label, size_t no);
@@ -83,14 +97,17 @@ public:
 class IRRegisterAllocatorVisitor : public IRVisitor {
 public:
 
-    std::vector<std::optional<VirtualRegOrderMD>> virtualRegOrdering;
+    std::vector<std::optional<VirtualRegOrderMD>> virtualRegOrdering; //TODO: rename for better clarity against IRFunctions::virtualRegOrder
     size_t currLine = 0;
 
 
     void allocateRegisters(IRProgram &irProgram);
     void addRegEntry(size_t reg);
+    void regTempMapping(IRFunction &irFunction);
 
+    void printTempRegAppearance(IRFunction &irFunction);
     void printRegAppearance(IRFunction &irFunction);
+
 
     void visit(Const &c) override;
     void visit(Load &load) override;
@@ -248,7 +265,9 @@ public:
     std::vector<Param> parameters;
     std::vector<std::unique_ptr<IntermediateInstruction>> instructions;
     std::vector<VirtualRegOrderMD> virtualRegOrder; //filled in IRRegisterAllocatorVisitor
-    size_t maxReg = 0;
+    std::unordered_map<size_t, TempRegMapMD> tempRegMap;
+    size_t maxReg = 0; //filled during IRGen
+    size_t spillCount = 0; //number of spills, filed in IRRegisterAllocatorVisitor
 
     IRFunction(std::string functionName, std::vector<Param> parameters)
     : functionName(std::move(functionName)), parameters(std::move(parameters)) {} ;

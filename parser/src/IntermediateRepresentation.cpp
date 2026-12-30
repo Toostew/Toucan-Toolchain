@@ -189,7 +189,7 @@ void IRRegisterAllocatorVisitor::allocateRegisters(IRProgram &irProgram) {
         //check every element, aside from 0, none must be empty
         IRFunction->virtualRegOrder.clear();
         IRFunction->virtualRegOrder.resize(virtualRegOrdering.size());
-        for (size_t i = 1; i < virtualRegOrdering.size(); i++) {
+        for (size_t i = 1; i < virtualRegOrdering.size(); i++) { //do not copy reg index 0, v0
             if (virtualRegOrdering[i].has_value()) {
                 IRFunction->virtualRegOrder[i] = virtualRegOrdering[i].value();
             } else {
@@ -205,6 +205,7 @@ void IRRegisterAllocatorVisitor::allocateRegisters(IRProgram &irProgram) {
 
         });
 
+        regTempMapping(*IRFunction);
     }
 }
 
@@ -227,6 +228,54 @@ void IRRegisterAllocatorVisitor::addRegEntry(size_t reg) {
 
 }
 
+void IRRegisterAllocatorVisitor::regTempMapping(IRFunction &irFunction) {
+    std::vector<size_t> availableTemps = {0,1,2,3,4}; //temp/scratch registers, t0 - t4
+    std::vector<ActiveRegMD> activeRegs;
+
+    size_t spillNum = 0;
+
+    //go down virtualRegOrder
+    //TODO: read more on iterators and how to use them
+    for (const auto& vReg : irFunction.virtualRegOrder) {
+        //check all activeRegs, free dead regs
+        for (auto it = activeRegs.begin(); it != activeRegs.end();) {
+            if (it->end <= vReg.start) {
+                availableTemps.push_back(it->tempReg);
+                it = activeRegs.erase(it);
+            } else {
+                ++it; //advance iterator
+            }
+        }
+
+
+        if (!availableTemps.empty()) {
+            size_t tempReg = availableTemps.back(); //claim an available register
+            availableTemps.pop_back();
+            activeRegs.push_back(ActiveRegMD{vReg.virtualReg, tempReg, vReg.start, vReg.end});
+            irFunction.tempRegMap.emplace(vReg.virtualReg,TempRegMapMD{false,tempReg});
+        } else {
+            irFunction.tempRegMap.emplace(vReg.virtualReg,TempRegMapMD{true,spillNum}); //10 is a arbitrary false reg number outside the temp range of t0 - t6
+            spillNum++;
+        }
+    }
+    irFunction.spillCount = spillNum;
+}
+
+
+
+void IRRegisterAllocatorVisitor::printTempRegAppearance(IRFunction &irFunction) {
+    std::cout << irFunction.functionName << "():      spills: " << irFunction.spillCount<<std::endl;
+    for (const auto& a : irFunction.tempRegMap) {
+        std::cout << "v" << a.first << ": ";
+        if (a.second.isSpill) {
+            std::cout << "spill" << a.second.tempReg;
+        } else {
+            //is not a spill
+            std::cout << "t" << a.second.tempReg;
+        }
+        std::cout << std::endl;
+    }
+}
 
 void IRRegisterAllocatorVisitor::printRegAppearance(IRFunction &irFunction) {
     size_t line = 1;
