@@ -432,3 +432,39 @@ void IRRegisterAllocatorVisitor::visit(CallIR &callIR) {
 void IRRegisterAllocatorVisitor::visit(Return &r) {
     addRegEntry(r.sourceReg);
 }
+
+
+//assembly emitter
+
+void EmitterVisitor::visit(Const &c) {
+}
+
+void EmitterVisitor::visit(Load &load) {
+}
+
+void EmitterVisitor::visit(Store &store) {
+}
+
+void EmitterVisitor::visit(Binary &binary) {
+}
+
+void EmitterVisitor::visit(Unary &unary) {
+}
+
+void EmitterVisitor::visit(Label &label) {
+}
+
+void EmitterVisitor::visit(Jump &jump) {
+}
+
+void EmitterVisitor::visit(Branch &branch) {
+}
+
+void EmitterVisitor::visit(BranchZero &branchZero) {
+}
+
+void EmitterVisitor::visit(CallIR &callIR) {
+}
+
+void EmitterVisitor::visit(Return &r) {
+}

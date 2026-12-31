@@ -131,6 +131,24 @@ public:
 
 };
 
+class EmitterVisitor : public IRVisitor {
+public:
+
+
+
+    void visit(Const &c) override;
+    void visit(Load &load) override;
+    void visit(Store &store) override;
+    void visit(Binary &binary) override;
+    void visit(Unary &unary) override;
+    void visit(Label &label) override;
+    void visit(Jump &jump) override;
+    void visit(Branch &branch) override;
+    void visit(BranchZero &branchZero) override;
+    void visit(CallIR &callIR) override;
+    void visit(Return &r) override;
+};
+
 
 class IntermediateInstruction {
 public:
