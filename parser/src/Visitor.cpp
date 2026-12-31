@@ -680,22 +680,25 @@ void VariableVisitor::layoutStackFrame(Program &program) {
 void VariableVisitor::printStackFrame(const Function &function) {
     std::cout << "function: " << function.functionName << std::endl;
     std::cout << "  " << "Min Stack Frame size: " << function.function_frame.currOffset<<std::endl;
+    std::cout << "  " << "Total Stack Frame size: " << function.frameSize<<std::endl;
     std::cout << "  " << "Stack Frame: " << std::endl;
     std::cout << "  " << "  " << "Var" << "   |   "<< "Offset"<<std::endl;
-    std::cout << "  " << "  "  << "s0" <<  "       "<< "4" << std::endl;
+    std::cout << "  " << "  "  << "s0" <<  "       "<< "-4" << std::endl;
     if (function.hasCall) {
         //non-leaf
-        std::cout << "  " << "  " << "ra" <<  "       "<< "8" << std::endl;
+        std::cout << "  " << "  " << "ra" <<  "       "<< "-8" << std::endl;
 
     }
+    //variables; locals, args
     for (const std::pair<std::variant<VarDeclarationStatement*, std::string>, size_t>& var : function.function_frame.variableOffset) {
          if (std::holds_alternative<VarDeclarationStatement*>(var.first)) {
-             std::cout << "  " << "  "  << std::get<VarDeclarationStatement*>(var.first)->varName << "       " << var.second << std::endl;
+             std::cout << "  " << "  "  << std::get<VarDeclarationStatement*>(var.first)->varName << "       -" << var.second << std::endl;
          } else {
              //holds string
-             std::cout << "  " << "  "  << std::get<std::string>(var.first) << "       " << var.second << std::endl;
+             std::cout << "  " << "  "  << std::get<std::string>(var.first) << "       -" << var.second << std::endl;
          }
     }
+
 }
 
 

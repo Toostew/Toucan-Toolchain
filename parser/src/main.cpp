@@ -124,9 +124,9 @@ int main(int argc, char* argv[]) {
         VariableVisitor stackLayout = VariableVisitor();
         stackLayout.layoutStackFrame(*program);
 
-        for (const auto& func : program->functions) {
-            stackLayout.printStackFrame(*func);
-        }
+
+
+
 
         //generate IR
         IRGenVisitor irGenVisitor = IRGenVisitor();
@@ -142,6 +142,8 @@ int main(int argc, char* argv[]) {
 
         for (const auto& a : irGenVisitor.currIRProgram.IRFunctions) {
             std::cout<< a->functionName << ":" << std::endl;
+            std::cout << "--Stack Frame--" << std::endl;
+            stackLayout.printStackFrame(*a->astFunction);
             std::cout << "--Instructions--" << std::endl;
             irPrintVisitor.printIR(*a);
             std::cout << "--Virtual Reg Appearance Order--" << std::endl;

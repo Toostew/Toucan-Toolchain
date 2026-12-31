@@ -11,7 +11,7 @@
 void IRPrintVisitor::printIR(IRFunction &irFunction) {
 
         currLine = 0;
-        std::cout << "Function: " << irFunction.functionName << std::endl;
+        std::cout << "Function: " << irFunction.functionName << "    frame size: "<< irFunction.astFunction->frameSize<<std::endl;
         indent++;
         for (const auto& instruction : irFunction.instructions) {
             instruction->accept(*this);
@@ -233,6 +233,7 @@ void IRRegisterAllocatorVisitor::allocateRegisters(IRProgram &irProgram) {
         });
 
         regTempMapping(*IRFunction);
+        setStackFrameSizes(irProgram);
     }
 }
 
@@ -319,14 +320,18 @@ void IRRegisterAllocatorVisitor::regTempMapping(IRFunction &irFunction) {
 //create the final stack frame layout for all functions
 void IRRegisterAllocatorVisitor::setStackFrameSizes(IRProgram &irProgram) {
     for (auto& irFunction : irProgram.IRFunctions) {
-        FunctionFrame &currFunctionFrame = irFunction->astFunction->function_frame;
+        size_t maxClobber = 0;
+        for (const auto &a : irFunction->clobberedRegMap) {
+            maxClobber = a.second.size() > maxClobber ? a.second.size() : maxClobber;
+        }
 
-
-
+        size_t frameSize = irFunction->astFunction->function_frame.currOffset + (DATA_BYTES*irFunction->spillCount) + (DATA_BYTES*maxClobber);
+        irFunction->astFunction->frameSize = ((frameSize + 15) / 16) * 16;
     }
 }
 
 void IRRegisterAllocatorVisitor::printStackFrame(IRFunction &irFunction) {
+
 }
 
 
