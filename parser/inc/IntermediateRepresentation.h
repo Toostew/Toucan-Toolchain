@@ -38,7 +38,7 @@ typedef struct {
 
 typedef struct {
     bool isSpill;
-    size_t tempReg; //actual reg range t0-t4
+    size_t tempReg; //actual reg range t0-t4, or if not possible, spill label number
 } TempRegMapMD; //used in tempRegMap map
 
 typedef struct { //TODO: consolidate these structs so they're much less confusing
@@ -100,13 +100,15 @@ public:
 class IRRegisterAllocatorVisitor : public IRVisitor {
 public:
 
-    std::vector<std::optional<VirtualRegOrderMD>> virtualRegOrdering; //TODO: rename for better clarity against IRFunctions::virtualRegOrder
+    std::vector<std::optional<VirtualRegOrderMD>> virtualRegOrder; //TODO: rename for better clarity against IRFunctions::virtualRegOrder
     size_t currLine = 0;
     std::vector<size_t> callRegLines;
 
     void allocateRegisters(IRProgram &irProgram);
     void addRegEntry(size_t reg);
     void regTempMapping(IRFunction &irFunction);
+    void setStackFrameSizes(IRProgram &ipProgram);
+    void printStackFrame(IRFunction &irFunction);
 
 
     void printTempRegAppearance(IRFunction &irFunction);
@@ -271,8 +273,9 @@ public:
     std::vector<std::unique_ptr<IntermediateInstruction>> instructions;
     std::vector<VirtualRegOrderMD> virtualRegOrder; //filled in IRRegisterAllocatorVisitor
     std::unordered_map<size_t, TempRegMapMD> tempRegMap; //filled by IRRegisterAllocatorVisitor::regTempMapping
-    std::unordered_map<size_t, std::vector<size_t>> clobberedRegMap; //key : index of call, value: vector of
-
+    std::vector<std::pair<size_t, size_t>> spilledRegs; //filled by IRRegisterAllocatorVisitor::regTempMapping
+    std::unordered_map<size_t, std::vector<size_t>> clobberedRegMap; //key : index of call, value: vector of clobbered regs
+    Function* astFunction; //filled by IRGenVisitor
     size_t maxReg = 0; //filled during IRGen
     size_t spillCount = 0; //number of spills, filed in IRRegisterAllocatorVisitor
 

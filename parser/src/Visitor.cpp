@@ -682,10 +682,10 @@ void VariableVisitor::printStackFrame(const Function &function) {
     std::cout << "  " << "Min Stack Frame size: " << function.function_frame.currOffset<<std::endl;
     std::cout << "  " << "Stack Frame: " << std::endl;
     std::cout << "  " << "  " << "Var" << "   |   "<< "Offset"<<std::endl;
-    std::cout << "  " << "  "  << "s0" <<  "       "<< "0" << std::endl;
+    std::cout << "  " << "  "  << "s0" <<  "       "<< "4" << std::endl;
     if (function.hasCall) {
         //non-leaf
-        std::cout << "  " << "  " << "ra" <<  "       "<< DATA_BYTES << std::endl;
+        std::cout << "  " << "  " << "ra" <<  "       "<< "8" << std::endl;
 
     }
     for (const std::pair<std::variant<VarDeclarationStatement*, std::string>, size_t>& var : function.function_frame.variableOffset) {
@@ -751,7 +751,7 @@ void VariableVisitor::visit(Function &function) {
 
     //we dont add to the function's vector yet, we are collecting these in the class vector. The values will be handed over later
     for (const Param& param : function.parameters) {
-        this->variableOffset.push_back(std::pair<std::string, size_t>({param.name,this->variableOffset.size()*DATA_BYTES}));
+        this->variableOffset.push_back(std::pair<std::string, size_t>({param.name,(this->variableOffset.size()+1)*DATA_BYTES})); //we +1 because s0 is 4 bytes above the first variable
     }
     function.functionBlock.accept(*this); //evaluate block
 }
@@ -774,7 +774,7 @@ void VariableVisitor::visit(VarDeclarationStatement &varDeclarationStatement) {
 
 
     //var declaration, add this to the vector
-    this->variableOffset.push_back(std::pair<VarDeclarationStatement*, size_t>({&varDeclarationStatement,this->variableOffset.size()*DATA_BYTES}));
+    this->variableOffset.push_back(std::pair<VarDeclarationStatement*, size_t>({&varDeclarationStatement,(this->variableOffset.size()+1)*DATA_BYTES}));
 }
 
 void VariableVisitor::visit(IfStatement &ifStatement) {
@@ -881,6 +881,7 @@ void IRGenVisitor::visit(Program &program) {
 void IRGenVisitor::visit(Function &function) {
     std::unique_ptr<IRFunction> tempIRFunction = std::make_unique<IRFunction>(function.functionName, function.parameters);
     currFunction = tempIRFunction.get();
+    tempIRFunction->astFunction = &function;
 
     //push back and move into IRProgram's vector of IRFunctions
     currIRProgram.IRFunctions.push_back(std::move(tempIRFunction));

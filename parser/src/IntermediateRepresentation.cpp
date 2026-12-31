@@ -203,8 +203,8 @@ void IRRegisterAllocatorVisitor::allocateRegisters(IRProgram &irProgram) {
 
     for (const auto& IRFunction : irProgram.IRFunctions) {
 
-        virtualRegOrdering.clear(); //clear vector
-        virtualRegOrdering.resize(IRFunction->maxReg + 1); //resize to function, +1 since we ignore V0 at index 0, since maxReg is 0 inclusive
+        virtualRegOrder.clear(); //clear vector
+        virtualRegOrder.resize(IRFunction->maxReg + 1); //resize to function, +1 since we ignore V0 at index 0, since maxReg is 0 inclusive
 
 
         currLine = 0;
@@ -215,10 +215,10 @@ void IRRegisterAllocatorVisitor::allocateRegisters(IRProgram &irProgram) {
         }
         //check every element, aside from 0, none must be empty
         IRFunction->virtualRegOrder.clear();
-        IRFunction->virtualRegOrder.resize(virtualRegOrdering.size());
-        for (size_t i = 1; i < virtualRegOrdering.size(); i++) { //do not copy reg index 0, v0
-            if (virtualRegOrdering[i].has_value()) {
-                IRFunction->virtualRegOrder[i] = virtualRegOrdering[i].value();
+        IRFunction->virtualRegOrder.resize(virtualRegOrder.size());
+        for (size_t i = 1; i < virtualRegOrder.size(); i++) { //do not copy reg index 0, v0
+            if (virtualRegOrder[i].has_value()) {
+                IRFunction->virtualRegOrder[i] = virtualRegOrder[i].value();
             } else {
                 std::cerr << "Virtual Reg Copy error!" << std::endl; //TODO: consolidate into proper error
             }
@@ -242,13 +242,13 @@ void IRRegisterAllocatorVisitor::addRegEntry(size_t reg) {
         return; // ignore v0, these are reserved for non-existent virtual regs (in non-assignment Calls and void Return)
     }
 
-    auto& tempMD = virtualRegOrdering[reg];
+    auto& tempMD = virtualRegOrder[reg];
     if (tempMD.has_value()) {
         //already populated, must append
         tempMD->end = currLine;
     } else {
         //not populated
-        virtualRegOrdering[reg] = VirtualRegOrderMD{reg, currLine, currLine};
+        virtualRegOrder[reg] = VirtualRegOrderMD{reg, currLine, currLine};
     }
 
 
@@ -307,7 +307,8 @@ void IRRegisterAllocatorVisitor::regTempMapping(IRFunction &irFunction) {
 
         } else {
             //no available temps, regs are spilled into memory, hence naturally immune to clobber by Call
-            irFunction.tempRegMap.emplace(vReg.virtualReg,TempRegMapMD{true,spillNum}); //10 is a arbitrary false reg number outside the temp range of t0 - t6
+            irFunction.spilledRegs.push_back(std::pair<size_t,size_t>(vReg.virtualReg, spillNum));
+            irFunction.tempRegMap.emplace(vReg.virtualReg,TempRegMapMD{true,spillNum});
             spillNum++;
         }
 
@@ -315,6 +316,18 @@ void IRRegisterAllocatorVisitor::regTempMapping(IRFunction &irFunction) {
     irFunction.spillCount = spillNum;
 }
 
+//create the final stack frame layout for all functions
+void IRRegisterAllocatorVisitor::setStackFrameSizes(IRProgram &irProgram) {
+    for (auto& irFunction : irProgram.IRFunctions) {
+        FunctionFrame &currFunctionFrame = irFunction->astFunction->function_frame;
+
+
+
+    }
+}
+
+void IRRegisterAllocatorVisitor::printStackFrame(IRFunction &irFunction) {
+}
 
 
 void IRRegisterAllocatorVisitor::printTempRegAppearance(IRFunction &irFunction) {

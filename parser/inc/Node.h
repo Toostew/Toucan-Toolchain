@@ -75,8 +75,6 @@ typedef struct {
 typedef struct {
     size_t currOffset; //positive value, but in reality ALWAYS refers to addresses lower down from ref point
     std::vector<std::pair<std::variant<VarDeclarationStatement*, std::string>, size_t>> variableOffset; //all values are 4 bytes long.
-    std::vector<std::pair<std::string, size_t>> spillOffset; //these are live values that must be evicted from regs because there arent enough regs to hold all of them
-    std::vector<std::pair<std::string, size_t>> calleeOffset; //any use of callee saved regs must be catalogued here, so they can be saved and restored at prologue/epilogue
 } FunctionFrame;
 
 
@@ -288,8 +286,8 @@ public:
     Block functionBlock;
     std::vector<Param> parameters;
     FunctionFrame function_frame; //instantiated by VariableVisitor, further populated by IRGenVisitor
-
     size_t frameSize = FRAME_UNSET; //by default it's the FRAME_UNSET value
+
     //std::variant allows either a Node* type or string, since we need to be able to store both parameters and the local vars themselves
     std::vector<std::pair<std::variant<VarDeclarationStatement*, std::string>, size_t>> variableOffset; //all values are 4 bytes long for now. in the future, this may change with variable length data types
     bool hasCall = false; //if the node has no calls, it is a leaf hence doesnt need to set s0 or return address registers during codegen
