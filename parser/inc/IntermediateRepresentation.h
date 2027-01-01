@@ -140,7 +140,8 @@ public:
 
     void emitInstructions(IRProgram &irProgram);
     void addInstruction(std::string instruction);
-
+    void addPrologue(IRFunction &irFunction);
+    void addEpilogue(IRFunction &irFunction);
 
     void visit(Const &c) override;
     void visit(Load &load) override;

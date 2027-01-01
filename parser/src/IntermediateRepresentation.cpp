@@ -328,7 +328,7 @@ void IRRegisterAllocatorVisitor::setStackFrameSizes(IRProgram &irProgram) {
         }
 
         size_t frameSize = irFunction->astFunction->function_frame.currOffset + (DATA_BYTES*irFunction->spillCount) + (DATA_BYTES*maxClobber);
-        irFunction->astFunction->frameSize = ((frameSize + 15) / 16) * 16;
+        irFunction->astFunction->frameSize = ((frameSize + 15) / 16) * 16; //recalculate framesize to be 16-byte aligned
     }
 }
 
@@ -454,6 +454,52 @@ void EmitterVisitor::emitInstructions(IRProgram &irProgram) {
 
 void EmitterVisitor::addInstruction(std::string instruction) {
     finalInstructions.push_back(instruction);
+}
+
+//prologue generation for given function
+void EmitterVisitor::addPrologue(IRFunction &irFunction) {
+    std::string instruction;
+
+    instruction = "addi sp, sp, -" + std::to_string(irFunction.astFunction->frameSize);
+    addInstruction(instruction);
+    instruction = "sw s0, " + std::to_string(irFunction.astFunction->frameSize - 4); //store old caller s0 as first element in stack frame
+    instruction += " (sp)";
+    addInstruction(instruction);
+    if (irFunction.astFunction->hasCall) {
+        // non-leaf function
+        instruction = "sw ra, " + std::to_string(irFunction.astFunction->frameSize - 8); //store ra as second element in stack frame
+        instruction += " (sp)";
+        addInstruction(instruction);
+    }
+    instruction = "addi s0, sp, " + std::to_string(irFunction.astFunction->frameSize); //reset s0 to contain the old address of sp before it moved down
+    addInstruction(instruction);
+
+    int argCount = 0;
+    for (const auto& param : irFunction.astFunction->function_frame.variableOffset) {
+        if (std::holds_alternative<std::string>(param.first)) {
+            instruction = "sw a" + std::to_string(argCount) + ", -" + std::to_string(param.second) + "(s0)";
+            addInstruction(instruction);
+            argCount++;
+        }
+    }
+}
+
+//epilogue generation
+//function epilogue naming follows convention of .L<function name>_epilogue
+void EmitterVisitor::addEpilogue(IRFunction &irFunction) {
+    std::string instruction;
+    instruction = ".L" + irFunction.functionName + "_epilogue:"; //label for function epilogue
+    addInstruction(instruction);
+    if (irFunction.astFunction->hasCall) {
+        instruction = "lw ra, -8(s0)";  //restore ra
+        addInstruction(instruction);
+    }
+    instruction = "lw s0, -4(s0)"; //restore s0
+    addInstruction(instruction);
+    instruction = "addi sp, sp, " + std::to_string(irFunction.astFunction->frameSize);
+    addInstruction(instruction);
+    instruction = "ret";
+    addInstruction(instruction);
 }
 
 void EmitterVisitor::visit(Const &c) {
