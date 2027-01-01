@@ -140,6 +140,9 @@ int main(int argc, char* argv[]) {
         IRRegisterAllocatorVisitor registerAllocator = IRRegisterAllocatorVisitor();
         registerAllocator.allocateRegisters(irGenVisitor.currIRProgram);
 
+        EmitterVisitor emitterVisitor = EmitterVisitor();
+        emitterVisitor.emitInstructions(irGenVisitor.currIRProgram);
+
         for (const auto& a : irGenVisitor.currIRProgram.IRFunctions) {
             std::cout<< a->functionName << ":" << std::endl;
             std::cout<< "Curr Offset: "<<a->astFunction->function_frame.currOffset << std::endl;
@@ -156,6 +159,10 @@ int main(int argc, char* argv[]) {
             registerAllocator.printClobbers(*a);
             std::cout << std::endl;
             std::cout << std::endl;
+        }
+        std::cout << "--rv32im instructions--" << std::endl;
+        for (const auto& a : emitterVisitor.finalInstructions) {
+            std::cout << a << std::endl;
         }
 
 

@@ -136,7 +136,7 @@ public:
 
     std::vector<std::string> finalInstructions; //these are the final, processed instructions for print or file emit
     IRFunction *currIRFunction; //ref to current IRFunction
-
+    size_t currLine = 0;
 
     void emitInstructions(IRProgram &irProgram);
     void addInstruction(std::string instruction);
@@ -146,6 +146,7 @@ public:
     std::string getOperandReg(size_t vReg, size_t spillReg); //virtualReg and the spillReg to use incase of spill
     std::string getDestination(size_t vReg); //only needs virtualReg, since there's only one destReg there's no need for multiple regs being tied
     void saveSpill(size_t vReg); //if getDestination was a spill, save back to stack.
+    size_t getVariableOffset(std::variant<VarDeclarationStatement*, std::string> var);
 
     void visit(Const &c) override;
     void visit(Load &load) override;

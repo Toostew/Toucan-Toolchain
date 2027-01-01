@@ -440,13 +440,19 @@ void IRRegisterAllocatorVisitor::visit(Return &r) {
 
 void EmitterVisitor::emitInstructions(IRProgram &irProgram) {
     //for each IRFunction, emit it's end instructions
+
     for (const auto &irFunction : irProgram.IRFunctions) {
         currIRFunction = irFunction.get();
+
         addInstruction(irFunction->functionName + ":"); //function label
 
+        addPrologue(*irFunction);
+        currLine = 0;
         for (const auto& instruction : irFunction->instructions) {
             instruction->accept(*this);
+            currLine++;
         }
+        addEpilogue(*irFunction);
     }
 }
 
@@ -544,36 +550,201 @@ void EmitterVisitor::saveSpill(size_t vReg) {
     //if not spill, do nothing
 }
 
-void EmitterVisitor::visit(Const &c) {
 
+size_t EmitterVisitor::getVariableOffset(std::variant<VarDeclarationStatement*, std::string> var) {
+    for (const auto &tempVar : currIRFunction->astFunction->function_frame.variableOffset) {
+        if (tempVar.first == var) {
+            return tempVar.second; //return the offset
+        }
+
+    }
+
+}
+
+void EmitterVisitor::visit(Const &c) {
+    std::string destinationReg = getDestination(c.destinationReg);
+    std::string instruction = "addi " + destinationReg + ", x0, " + std::to_string(c.value);
+    addInstruction(instruction);
+    saveSpill(c.destinationReg);
 }
 
 void EmitterVisitor::visit(Load &load) {
+    //spills and clobbers are handled elsewhere, this is for explicit loads
+    std::string destinationReg = getDestination(load.destinationReg);
+    size_t offset = getVariableOffset(load.VariableKey);//find variable offset
+
+    std::string instruction = "lw " + destinationReg + ", -" + std::to_string(offset) + "(s0)";
+    addInstruction(instruction);
+    saveSpill(load.destinationReg);
 }
 
 void EmitterVisitor::visit(Store &store) {
+    //spills and clobbers are handled elsewhere, this is for explicit stores
+    std::string operandReg = getOperandReg(store.sourceReg, 5);
+    size_t offset = getVariableOffset(store.VariableKey);//find variable offset
+
+    std::string instruction = "sw " + operandReg + ", -" + std::to_string(offset) + "(s0)";
+    addInstruction(instruction);
+
 }
 
 void EmitterVisitor::visit(Binary &binary) {
+    std::string leftOperandReg = getOperandReg(binary.leftOperandReg, 5);
+    std::string rightOperandReg = getOperandReg(binary.rightOperandReg, 6);
+    std::string destinationReg = getDestination(binary.destinationReg);
+
+    std::string command;
+    std::string temp;
+    switch (binary.binaryOp) {
+        case BinaryOperator::PLUS:
+            command = "add";
+            break;
+        case BinaryOperator::MINUS:
+            command = "sub";
+            break;
+        case BinaryOperator::MULTIPLY:
+            command = "mul";
+            break;
+        case BinaryOperator::DIVIDE:
+            command = "div";
+            break;
+        case BinaryOperator::AND:
+            command = "and";
+            break;
+        case BinaryOperator::OR:
+            command = "or";
+            break;
+        case BinaryOperator::LESSTHAN:
+            command = "slt";
+            break;
+        case BinaryOperator::LESSTHANOREQUAL:
+             //flip the order, then NOT
+            addInstruction("slt "+ destinationReg + ", " + rightOperandReg + ", " + leftOperandReg);
+            addInstruction("xori " + destinationReg + ", " + destinationReg + ", 1");
+            goto breakaway;
+
+        case BinaryOperator::EQUAL:
+            //xor left and right, then seqz
+            addInstruction("xor "+ destinationReg + ", " + leftOperandReg + ", " + rightOperandReg);
+            addInstruction("seqz " + destinationReg + ", " + destinationReg);
+            goto breakaway;
+        case BinaryOperator::MORETHANOREQUAL:
+            // slt then NOT
+            addInstruction("slt "+ destinationReg + ", " + leftOperandReg + ", " + rightOperandReg);
+            addInstruction("xori " + destinationReg + ", " + destinationReg + ", 1");
+            goto breakaway;
+
+        case BinaryOperator::MORETHAN:
+            //flip the order
+            command = "slt";
+            temp = leftOperandReg;
+            leftOperandReg = rightOperandReg;
+            rightOperandReg = temp;
+            break;
+        case BinaryOperator::NOTEQUAL:
+            //xor left and right, then snez
+            addInstruction("xor "+ destinationReg + ", " + leftOperandReg + ", " + rightOperandReg);
+            addInstruction("snez " + destinationReg + ", " + destinationReg);
+            goto breakaway;
+
+    }
+
+    addInstruction(command + " " + destinationReg + ", " + leftOperandReg + ", " + rightOperandReg); //default binary
+
+    breakaway:
+    saveSpill(binary.destinationReg);
 }
 
 void EmitterVisitor::visit(Unary &unary) {
+    std::string instruction;
+    std::string operandReg = getOperandReg(unary.operandReg, 5);
+    std::string destinationReg = getDestination(unary.destinationReg);
+    if (unary.unaryOp == UnaryOperator::NOT) {
+        instruction = "xori " + destinationReg + ", " + operandReg + ", 1";
+    } else {
+        //negative
+        instruction = "sub " + destinationReg + ", x0, " + operandReg;
+    }
+    addInstruction(instruction);
+    saveSpill(unary.destinationReg);
 }
 
 void EmitterVisitor::visit(Label &label) {
+    std::string instruction = ".L" + std::to_string(label.label) + ":";
+    addInstruction(instruction);
 }
 
 void EmitterVisitor::visit(Jump &jump) {
+    std::string instruction = "j .L" + std::to_string(jump.target);
+    addInstruction(instruction);
 }
 
 void EmitterVisitor::visit(Branch &branch) {
+    //save for v2
 }
 
 void EmitterVisitor::visit(BranchZero &branchZero) {
+    std::string operandReg = getOperandReg(branchZero.sourceReg,5);
+    std::string instruction = "beqz " + operandReg+ ", .L" +std::to_string(branchZero.target);
+    addInstruction(instruction);
 }
 
 void EmitterVisitor::visit(CallIR &callIR) {
+    //save clobbers, load args, move return to dest, restore clobbers
+    auto iter = currIRFunction->clobberedRegMap.find(currLine);
+
+    //if currLine is found within the clobbered map, that's this call's clobbered regs
+    if (iter != currIRFunction->clobberedRegMap.end()) {
+        size_t clobberNum = 0;
+        for (const auto &a : iter->second) {
+            //save every vReg here
+            size_t offset = (currIRFunction->astFunction->function_frame.saveBaseOffset) + (4*(clobberNum+1));
+            std::string operandReg = getOperandReg(a,5);
+            addInstruction("sw " + operandReg + ", -" + std::to_string(offset) + "(s0)");
+            clobberNum++;
+        }
+    }
+
+    //load args, since this is a call it must be a non-leaf
+    size_t argNum = 0; //max arg limit of 8
+    for (const auto &a : callIR.argRegs) {
+        std::string operandReg = getOperandReg(a,5);
+        addInstruction("add a" + std::to_string(argNum) + ", " + operandReg + ", x0");
+        argNum++;
+    }
+
+    //call
+    addInstruction("call " +callIR.function->functionName);
+
+
+    //restore clobbers
+    if (iter != currIRFunction->clobberedRegMap.end()) {
+        size_t clobberNum = 0;
+        for (const auto &a : iter->second) {
+            //save every vReg here
+            size_t offset = (currIRFunction->astFunction->function_frame.saveBaseOffset) + (4*(clobberNum+1));
+            std::string operandReg = getOperandReg(a,5);
+            addInstruction("lw " + operandReg + ", -" + std::to_string(offset) + "(s0)");
+            clobberNum++;
+        }
+    }
+
+    //after call, move return value at a0 to dest reg
+    if (callIR.destinationReg != 0) {
+        std::string destinationReg = getDestination(callIR.destinationReg);
+        addInstruction("add " + destinationReg + ", a0, x0");
+        saveSpill(callIR.destinationReg);
+    }
+
+
 }
 
 void EmitterVisitor::visit(Return &r) {
+    if (r.sourceReg != 0) {
+        std::string operandReg = getOperandReg(r.sourceReg, 5);
+        addInstruction("add a0, x0, " + operandReg); //copy to return reg, a0
+    }
+    //no return value, jump to epilogue
+    addInstruction("j .L"+ currIRFunction->functionName + "_epilogue");
+
 }
