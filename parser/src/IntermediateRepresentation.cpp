@@ -563,7 +563,7 @@ size_t EmitterVisitor::getVariableOffset(std::variant<VarDeclarationStatement*, 
 
 void EmitterVisitor::visit(Const &c) {
     std::string destinationReg = getDestination(c.destinationReg);
-    std::string instruction = "addi " + destinationReg + ", x0, " + std::to_string(c.value);
+    std::string instruction = "li " + destinationReg + ", " + std::to_string(c.value);
     addInstruction(instruction);
     saveSpill(c.destinationReg);
 }
