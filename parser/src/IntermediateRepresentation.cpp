@@ -474,6 +474,8 @@ void EmitterVisitor::addPrologue(IRFunction &irFunction) {
     instruction = "addi s0, sp, " + std::to_string(irFunction.astFunction->frameSize); //reset s0 to contain the old address of sp before it moved down
     addInstruction(instruction);
 
+
+    //store args in stack
     int argCount = 0;
     for (const auto& param : irFunction.astFunction->function_frame.variableOffset) {
         if (std::holds_alternative<std::string>(param.first)) {
@@ -496,10 +498,50 @@ void EmitterVisitor::addEpilogue(IRFunction &irFunction) {
     }
     instruction = "lw s0, -4(s0)"; //restore s0
     addInstruction(instruction);
-    instruction = "addi sp, sp, " + std::to_string(irFunction.astFunction->frameSize);
+    instruction = "addi sp, sp, " + std::to_string(irFunction.astFunction->frameSize); //free stack
     addInstruction(instruction);
     instruction = "ret";
     addInstruction(instruction);
+}
+
+//return operand for instructions
+std::string EmitterVisitor::getOperandReg(size_t vReg, size_t spillReg) {
+    auto iter = currIRFunction->tempRegMap.find(vReg); //find the vReg
+
+    if (iter->second.isSpill) {
+        size_t spillNum = iter->second.tempReg;
+        size_t offset = (currIRFunction->astFunction->function_frame.currOffset + (4*(spillNum+1)));
+        std::string instruction = "lw t" + std::to_string(spillReg) + ", -" + std::to_string(offset) + "(s0)";
+        addInstruction(instruction);
+        return "t" + std::to_string(spillReg);
+    } else {
+        //not a spill, valid reg
+        return "t" + std::to_string(iter->second.tempReg);
+    }
+}
+
+//return destination register
+std::string EmitterVisitor::getDestination(size_t vReg) {
+    auto iter = currIRFunction->tempRegMap.find(vReg);
+
+    if (iter->second.isSpill) {
+        return "t5"; //we default as t5
+    } else {
+        //not a spill
+        return "t" + std::to_string(iter->second.tempReg);
+    }
+}
+
+void EmitterVisitor::saveSpill(size_t vReg) {
+    auto iter = currIRFunction->tempRegMap.find(vReg);
+
+    if (iter->second.isSpill) {
+        size_t spillNum = iter->second.tempReg;
+        size_t offset = (currIRFunction->astFunction->function_frame.currOffset + (4*(spillNum+1)));
+        std::string instruction = "sw t5, -" + std::to_string(offset) + "(s0)";
+        addInstruction(instruction);
+    }
+    //if not spill, do nothing
 }
 
 void EmitterVisitor::visit(Const &c) {
