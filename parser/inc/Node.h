@@ -75,6 +75,7 @@ typedef struct {
 typedef struct {
     size_t currOffset; //positive value, but in reality ALWAYS refers to addresses lower down from ref point
     std::vector<std::pair<std::variant<VarDeclarationStatement*, std::string>, size_t>> variableOffset; //all values are 4 bytes long.
+    size_t saveBaseOffset;// last used slot before the save region; save i is at base + 4*(i+1). AKA Clobbers
 } FunctionFrame;
 
 

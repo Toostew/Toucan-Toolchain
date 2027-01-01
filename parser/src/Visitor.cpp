@@ -741,7 +741,7 @@ void VariableVisitor::visit(Program& program) {
         //tempFrameSize = ((tempFrameSize + 15)/16)*16;
 
 
-        function->function_frame.currOffset = tempFrameSize; //this is the offset/size currently
+        function->function_frame.currOffset = tempFrameSize; //this is the offset/size currently, pointing to last param/local
         function->function_frame.variableOffset = std::move(this->variableOffset); //move ownership
 
     }

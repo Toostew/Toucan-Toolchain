@@ -134,6 +134,12 @@ public:
 class EmitterVisitor : public IRVisitor {
 public:
 
+    std::vector<std::string> finalInstructions; //these are the final, processed instructions for print or file emit
+    IRFunction *currIRFunction; //ref to current IRFunction
+
+
+    void emitInstructions(IRProgram &irProgram);
+    void addInstruction(std::string instruction);
 
 
     void visit(Const &c) override;
@@ -289,13 +295,17 @@ public:
     std::string functionName;
     std::vector<Param> parameters;
     std::vector<std::unique_ptr<IntermediateInstruction>> instructions;
+
     std::vector<VirtualRegOrderMD> virtualRegOrder; //filled in IRRegisterAllocatorVisitor
-    std::unordered_map<size_t, TempRegMapMD> tempRegMap; //filled by IRRegisterAllocatorVisitor::regTempMapping
-    std::vector<std::pair<size_t, size_t>> spilledRegs; //filled by IRRegisterAllocatorVisitor::regTempMapping
+
+    std::unordered_map<size_t, TempRegMapMD> tempRegMap; //filled by IRRegisterAllocatorVisitor::regTempMapping key = Vreg
+    std::vector<std::pair<size_t, size_t>> spilledRegs; //filled by IRRegisterAllocatorVisitor::regTempMapping, VReg : spill label number
     std::unordered_map<size_t, std::vector<size_t>> clobberedRegMap; //key : index of call, value: vector of clobbered regs
+
     Function* astFunction; //filled by IRGenVisitor
     size_t maxReg = 0; //filled during IRGen
-    size_t spillCount = 0; //number of spills, filed in IRRegisterAllocatorVisitor
+    size_t spillCount = 0; //number of spills, filled in IRRegisterAllocatorVisitor
+
 
     IRFunction(std::string functionName, std::vector<Param> parameters)
     : functionName(std::move(functionName)), parameters(std::move(parameters)) {} ;

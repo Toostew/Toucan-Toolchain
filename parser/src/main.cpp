@@ -142,6 +142,8 @@ int main(int argc, char* argv[]) {
 
         for (const auto& a : irGenVisitor.currIRProgram.IRFunctions) {
             std::cout<< a->functionName << ":" << std::endl;
+            std::cout<< "Curr Offset: "<<a->astFunction->function_frame.currOffset << std::endl;
+            std::cout<< "Save/Clobber Offset: "<<a->astFunction->function_frame.saveBaseOffset << std::endl;
             std::cout << "--Stack Frame--" << std::endl;
             stackLayout.printStackFrame(*a->astFunction);
             std::cout << "--Instructions--" << std::endl;

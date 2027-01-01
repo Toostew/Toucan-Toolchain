@@ -314,7 +314,9 @@ void IRRegisterAllocatorVisitor::regTempMapping(IRFunction &irFunction) {
         }
 
     }
-    irFunction.spillCount = spillNum;
+    irFunction.spillCount = spillNum; //set the function spillcount
+    //use the spillcount to determine the location for saveBaseOffset in FunctionFrame
+    irFunction.astFunction->function_frame.saveBaseOffset = irFunction.astFunction->function_frame.currOffset + (DATA_BYTES*irFunction.spillCount);
 }
 
 //create the final stack frame layout for all functions
@@ -436,7 +438,26 @@ void IRRegisterAllocatorVisitor::visit(Return &r) {
 
 //assembly emitter
 
+void EmitterVisitor::emitInstructions(IRProgram &irProgram) {
+    //for each IRFunction, emit it's end instructions
+    for (const auto &irFunction : irProgram.IRFunctions) {
+        currIRFunction = irFunction.get();
+        addInstruction(irFunction->functionName + ":"); //function label
+
+        for (const auto& instruction : irFunction->instructions) {
+            instruction->accept(*this);
+        }
+    }
+}
+
+
+
+void EmitterVisitor::addInstruction(std::string instruction) {
+    finalInstructions.push_back(instruction);
+}
+
 void EmitterVisitor::visit(Const &c) {
+
 }
 
 void EmitterVisitor::visit(Load &load) {
