@@ -1,8 +1,8 @@
 # Toucan-Toolchain
  
-A from-scratch toolchain for a small C-like language, written in C++17 and targeting 32-bit RISC-V.
+A from-scratch educational toolchain for a small C-like language, written in C++17 and targeting 32-bit RISC-V.
  
-> **Work in progress.** The front end, IR generation and register allocation work. The compiler does not emit assembly yet. See [Project status](#project-status).
+> **Work in progress.** Everything up to register allocation and stack frame layout works. The assembly emitter has been started, but the compiler does not produce assembly yet. See [Project status](#project-status).
  
 ---
  
@@ -48,9 +48,9 @@ IR generation           tree -> flat instruction list       [working]
    |
 register allocation     virtual -> real registers           [working]
    |
-frame sizing            final stack frame size              [planned]
+frame sizing            final stack frame size              [working]
    |
-assembly emission       IR -> RISC-V text                   [planned]
+assembly emission       IR -> RISC-V text                   [started]
    |
 assembler               GNU's, to begin with                [planned]
    |
@@ -72,7 +72,9 @@ The preprocessor, the lexer and the rest of the compiler are three separate exec
 | Stack layout | Slots are assigned for parameters and locals |
 | IR generation | Works for the whole language |
 | Register allocation | Live ranges, `t0`-`t4` assignment, spills and call saves |
-| Frame sizing onwards | Designed or planned, not written |
+| Frame sizing | Spill and call-save regions, rounded to 16 bytes |
+| Assembly emission | Skeleton only: function labels, no instructions yet |
+| Assembler, linker, loader | Planned |
  
 ---
  
@@ -93,7 +95,7 @@ Then run the three stages in order:
 ./build/parser/parser program.lx
 ```
  
-The last step currently prints any errors and warnings, a dump of the syntax tree and the stack frame of each function. Then, for each function, it prints the IR, the live range of every virtual register, the register it was given, and what has to be saved around each call.
+The last step currently prints any errors and warnings, a dump of the syntax tree. Then, for each function, it prints the stack frame, the IR, the live range of every virtual register, the register or spill slot it was given, and what has to be saved around each call.
  
 ---
  
@@ -221,7 +223,8 @@ The IR has its own, separate visitor interface, `IRVisitor`:
 | IR visitor | Job |
 |---|---|
 | `IRPrintVisitor` | Prints the IR with instruction numbers |
-| `IRRegisterAllocatorVisitor` | Finds live ranges and assigns registers |
+| `IRRegisterAllocatorVisitor` | Finds live ranges, assigns registers and sizes the frame |
+| `EmitterVisitor` | Writes RISC-V assembly (in progress) |
  
 Here's the dump for `add`:
  
@@ -272,18 +275,21 @@ The name alone can't tell them apart, but the declaration can. While checking, e
  
 Each function needs a **stack frame**: a chunk of memory for its saved registers and variables. `VariableVisitor` gives every parameter and local a 4-byte slot, and notes whether the function calls anything.
  
-A **leaf** function (no calls) only has to save the caller's frame pointer. A non-leaf also has to save its return address:
+A **leaf** function (no calls) only has to save the caller's frame pointer. A non-leaf also has to save its return address. A non-leaf with two parameters looks like this:
  
 ```
-          s0 ->  +----------------------+  (caller's sp)
+          s0 ->  +----------------------+  (sp on entry)
         -4(s0)   | caller's s0          |
         -8(s0)   | return address       |  non-leaf only
        -12(s0)   | first parameter      |
-       -16(s0)   | ...then locals       |
+       -16(s0)   | second parameter     |  <- currOffset = 16
                  +----------------------+
+                   ...then locals, spill slots and call saves
 ```
  
-A slot is stored as an offset `n`, meaning the address `-(n + 4)(s0)`. The key for a slot is a `std::variant<VarDeclarationStatement*, std::string>`: a declaration for a local, a name for a parameter.
+Every offset is stored as a positive distance below `s0`, so a slot stored as `12` lives at `-12(s0)`. `currOffset` is the last slot used by this stage.
+ 
+The key for a slot is a `std::variant<VarDeclarationStatement*, std::string>`: a declaration for a local, a name for a parameter.
  
 ---
  
@@ -378,7 +384,7 @@ The IR uses as many virtual registers as it likes. The hardware doesn't, so this
  
 - Registers whose range has ended are freed. A value's last reader can reuse its register for the result.
 - If one of `t0`-`t4` is free, the new value takes it.
-- If none is free, the new value **spills**: it gets a numbered stack slot instead.
+- If none is free, the new value **spills**: it gets a numbered stack slot instead. Spill numbers start at 0 in each function.
  
 **3. Record call saves.** A called function may overwrite any `t` register. For each call, the allocator notes which values are in one *and* are still needed afterwards.
  
@@ -399,7 +405,7 @@ The results are kept per function:
  
 | Data | Answers |
 |---|---|
-| `tempRegMap` | Where does this virtual register live? |
+| `tempRegMap` | Is this virtual register in a `t` register or a spill slot, and which? |
 | `clobberedRegMap` | What is saved around the call at this instruction? |
 | `spillCount` | How many spill slots does the frame need? |
  
@@ -409,9 +415,38 @@ Keeping it simple has costs. The value that spills is always the newest one, eve
  
 ---
  
+## Frame sizing
+ 
+The final size is only known **after** register allocation, because spilled values and call saves need slots too. They go below the variables:
+ 
+```
+s0
+ |  header               caller's s0, return address
+ |  params and locals    ends at currOffset
+ |  spill slots          ends at saveBaseOffset
+ v  call saves           one region, shared by every call
+```
+ 
+Nothing new has to be stored per slot. Each address follows from where its region starts:
+ 
+| Slot | Distance below `s0` |
+|---|---|
+| Spill number `k` | `currOffset + 4 * (k + 1)` |
+| `i`-th value saved by a call | `saveBaseOffset + 4 * (i + 1)` |
+ 
+The save region only needs to fit the **largest** single call, since one call's values are restored before the next call saves anything:
+ 
+```
+frameSize = roundUp16(saveBaseOffset + 4 * longest save list)
+```
+ 
+Rounding to 16 bytes is required by the RISC-V calling convention.
+ 
+---
+ 
 ## Back end
  
-*Designed, not yet written.*
+*In progress.* `EmitterVisitor` walks each function's IR and collects the output as a list of lines, which can then be printed or written to a file. So far it only emits function labels.
  
 ### Registers
  
@@ -419,23 +454,14 @@ Keeping it simple has costs. The value that spills is always the newest one, eve
 - `a0`-`a7` are never in the allocation pool.
 - Variables are **not** virtual registers. They live in their slots and are loaded when needed.
  
-### Code generation
+### Code generation plan
  
 - `s0` is the frame pointer.
 - Parameters are copied from `a0`-`a7` into their slots on entry.
 - Each function has **one shared epilogue**, and every `return` jumps to it.
+- A spilled value is loaded into a scratch register before use, and stored back after it is computed.
 - Comparisons used as conditions will later fuse directly into branch instructions (v2).
 - Output is assembly **text**, which I can read and check with GNU tools.
- 
-### Frame size
- 
-The final size is only known **after** register allocation, because spills and call saves need slots too:
- 
-```
-frame = roundUp16(header + 4 * (params + locals + spill slots + most values saved by one call))
-```
- 
-Rounding to 16 bytes is required by the RISC-V calling convention.
  
 ### Target
  
@@ -481,10 +507,14 @@ I plan to start with GNU's assembler, and write my own linker and loader.
  
 ## Roadmap
  
-1. Frame sizing.
-2. Assembly emission, checked with GNU tools.
-3. Linker and loader.
-4. **v2:**
+1. Assembly emission, checked with GNU tools, built up in steps:
+   - prologue, epilogue, constants and `return`
+   - variables and arithmetic
+   - control flow
+   - calls
+   - spills
+2. Linker and loader.
+3. **v2:**
    - let leaf functions skip saving parameters
    - fuse comparisons into `Branch`
    - remove redundant jumps and unused labels
@@ -504,5 +534,6 @@ parser/          parser, AST, visitors, and the grammar
 ```
  
 Each stage also has a `readme.txt` with my notes on its design and the C++ I learnt along the way.
+ 
  
  
