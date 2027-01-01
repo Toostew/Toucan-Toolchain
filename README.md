@@ -2,7 +2,7 @@
  
 A from-scratch educational toolchain for a small C-like language, written in C++17 and targeting 32-bit RISC-V.
  
-> **Work in progress.** Everything up to register allocation and stack frame layout works. The assembly emitter has been started, but the compiler does not produce assembly yet. See [Project status](#project-status).
+> **Work in progress.** **The compiler works:** it turns source into RV32IM assembly that assembles and runs correctly. The linker and loader are still to come. See [Project status](#project-status).
  
 ---
  
@@ -50,7 +50,7 @@ register allocation     virtual -> real registers           [working]
    |
 frame sizing            final stack frame size              [working]
    |
-assembly emission       IR -> RISC-V text                   [started]
+assembly emission       IR -> RISC-V text                   [working]
    |
 assembler               GNU's, to begin with                [planned]
    |
@@ -73,7 +73,7 @@ The preprocessor, the lexer and the rest of the compiler are three separate exec
 | IR generation | Works for the whole language |
 | Register allocation | Live ranges, `t0`-`t4` assignment, spills and call saves |
 | Frame sizing | Spill and call-save regions, rounded to 16 bytes |
-| Assembly emission | Skeleton only: function labels, no instructions yet |
+| Assembly emission | RV32IM for the whole language, with [known limits](#known-issues) |
 | Assembler, linker, loader | Planned |
  
 ---
@@ -95,7 +95,18 @@ Then run the three stages in order:
 ./build/parser/parser program.lx
 ```
  
-The last step currently prints any errors and warnings, a dump of the syntax tree. Then, for each function, it prints the stack frame, the IR, the live range of every virtual register, the register or spill slot it was given, and what has to be saved around each call.
+The last step prints any errors and warnings, a dump of the syntax tree, and for each function its stack frame, IR, live ranges, register assignments and call saves. The assembly comes last, under `--rv32im instructions--`.
+ 
+To assemble it, copy that section into a `.s` file, add these two lines at the top, and run a RISC-V assembler:
+ 
+```asm
+.text
+.globl main
+```
+ 
+```bash
+riscv64-unknown-elf-gcc -march=rv32im -mabi=ilp32 -c program.s -o program.o
+```
  
 ---
  
@@ -224,7 +235,7 @@ The IR has its own, separate visitor interface, `IRVisitor`:
 |---|---|
 | `IRPrintVisitor` | Prints the IR with instruction numbers |
 | `IRRegisterAllocatorVisitor` | Finds live ranges, assigns registers and sizes the frame |
-| `EmitterVisitor` | Writes RISC-V assembly (in progress) |
+| `EmitterVisitor` | Writes RISC-V assembly |
  
 Here's the dump for `add`:
  
@@ -446,28 +457,83 @@ Rounding to 16 bytes is required by the RISC-V calling convention.
  
 ## Back end
  
-*In progress.* `EmitterVisitor` walks each function's IR and collects the output as a list of lines, which can then be printed or written to a file. So far it only emits function labels.
+`EmitterVisitor` walks each function's IR and collects RISC-V assembly as a list of lines. Most IR instructions become one or two real ones.
+ 
+### An example
+ 
+```c
+int add(int a, int b) {
+    return a + b;
+}
+```
+ 
+becomes:
+ 
+```asm
+add:
+    addi sp, sp, -16        # prologue: claim the frame
+    sw   s0, 12(sp)         # save the caller's frame pointer
+    addi s0, sp, 16
+    sw   a0, -8(s0)         # parameters go into their slots
+    sw   a1, -12(s0)
+    lw   t4, -8(s0)         # body
+    lw   t3, -12(s0)
+    add  t3, t4, t3
+    add  a0, x0, t3         # return value
+    j    .Ladd_epilogue
+.Ladd_epilogue:
+    lw   s0, -4(s0)
+    addi sp, sp, 16
+    ret
+```
+ 
+(Indented and commented here. The real output is plain.)
  
 ### Registers
  
-- `t5` and `t6` are reserved as scratch registers, for moving spilled values in and out.
-- `a0`-`a7` are never in the allocation pool.
-- Variables are **not** virtual registers. They live in their slots and are loaded when needed.
+| Registers | Used for |
+|---|---|
+| `t0`-`t4` | Allocated to virtual registers |
+| `t5`, `t6` | Scratch, for moving spilled values in and out |
+| `a0`-`a7` | Arguments and return values, never allocated |
+| `s0` | Frame pointer |
  
-### Code generation plan
+Variables are **not** virtual registers. They live in their slots and are loaded when needed.
  
-- `s0` is the frame pointer.
-- Parameters are copied from `a0`-`a7` into their slots on entry.
-- Each function has **one shared epilogue**, and every `return` jumps to it.
-- A spilled value is loaded into a scratch register before use, and stored back after it is computed.
-- Comparisons used as conditions will later fuse directly into branch instructions (v2).
-- Output is assembly **text**, which I can read and check with GNU tools.
+### Spills
+ 
+The emitter uses three small helpers, so that no instruction has to deal with spilling itself:
+ 
+1. Get a register holding each operand, loading it into `t5` or `t6` first if it was spilled.
+2. Get a register for the result, which is `t5` if it will be spilled.
+3. After the operation, store the result if it was spilled.
+ 
+### Calls
+ 
+1. Save the values that are still needed after the call.
+2. Move the arguments into `a0`-`a7`.
+3. `call`.
+4. Restore the saved values.
+5. Move the result out of `a0`.
+ 
+### Comparisons
+ 
+RISC-V only has "set if less than", so the rest are built from it:
+ 
+| Source | Assembly |
+|---|---|
+| `a < b` | `slt d, a, b` |
+| `a > b` | `slt d, b, a` |
+| `a <= b` | `slt d, b, a` then `xori d, d, 1` |
+| `a >= b` | `slt d, a, b` then `xori d, d, 1` |
+| `a == b` | `xor d, a, b` then `seqz d, d` |
+| `a != b` | `xor d, a, b` then `snez d, d` |
  
 ### Target
  
-`-march=rv32i -mabi=ilp32`. Since the language has `*` and `/`, which base RV32I has no instructions for, I'm considering moving to **RV32IM**.
+`-march=rv32im -mabi=ilp32`. The `M` extension provides `mul` and `div` for the language's `*` and `/`.
  
-Hand-written examples of the assembly I'm aiming for are in [`parser/src/example`](parser/src/example).
+Hand-written examples of assembly are in [`parser/src/example`](parser/src/example).
  
 ---
  
@@ -498,6 +564,8 @@ I plan to start with GNU's assembler, and write my own linker and loader.
  
 ## Known issues
  
+- The emitter doesn't write `.text`, `.globl main` or a `.s` file yet; the assembly is printed with the rest of the output.
+- There is no startup code yet, so running a program needs an entry point that calls `main`.
 - A macro used inside another macro's expansion may or may not be expanded, depending on internal ordering.
 - Only `//` comments are supported, and `//` is treated as a comment wherever it appears.
 - Semantic errors don't stop the pipeline (kept that way for debugging): layout and IR generation still run, and the exit code is still 0.
@@ -507,17 +575,13 @@ I plan to start with GNU's assembler, and write my own linker and loader.
  
 ## Roadmap
  
-1. Assembly emission, checked with GNU tools, built up in steps:
-   - prologue, epilogue, constants and `return`
-   - variables and arithmetic
-   - control flow
-   - calls
-   - spills
-2. Linker and loader.
-3. **v2:**
+1. Write a complete `.s` file.
+2. Stop the pipeline on semantic errors.
+3. Linker and loader.
+4. **v2:**
    - let leaf functions skip saving parameters
    - fuse comparisons into `Branch`
-   - remove redundant jumps and unused labels
+   - remove redundant jumps, unused labels and repeated loads
    - add an `emit` helper to the IR generator
    - reuse spill slots
    - optimisation passes, including deliberate use of callee-saved registers
@@ -534,6 +598,7 @@ parser/          parser, AST, visitors, and the grammar
 ```
  
 Each stage also has a `readme.txt` with my notes on its design and the C++ I learnt along the way.
+ 
  
  
  
