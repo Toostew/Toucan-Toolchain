@@ -443,6 +443,8 @@ void EmitterVisitor::emitInstructions(IRProgram &irProgram) {
 
     for (const auto &irFunction : irProgram.IRFunctions) {
         currIRFunction = irFunction.get();
+        addInstruction(".text");
+        addInstruction(".globl main");
 
         addInstruction(irFunction->functionName + ":"); //function label
 

@@ -100,10 +100,12 @@ std::vector<token> scanFileForTokens(const std::string& fileName) {
 
 
 int main(int argc, char* argv[]) {
+    EmitterVisitor emitterVisitor = EmitterVisitor();
 
-    if (argc < 2 || argc > 2) {
-        std::cerr << "parser <filename>" << std::endl;
-    } else {
+    if (argc < 2 || argc > 3) {
+        std::cerr << "parser <filename> <OPTIONAL: outputname>" << std::endl;
+    }
+    else {
         std::vector<token> tokens = scanFileForTokens(argv[1]);
         Parser parser = Parser(tokens);
         std::unique_ptr<Program> program = parser.parseProgram();
@@ -124,10 +126,6 @@ int main(int argc, char* argv[]) {
         VariableVisitor stackLayout = VariableVisitor();
         stackLayout.layoutStackFrame(*program);
 
-
-
-
-
         //generate IR
         IRGenVisitor irGenVisitor = IRGenVisitor();
         irGenVisitor.genIR(*program);
@@ -135,14 +133,14 @@ int main(int argc, char* argv[]) {
         //print IR
         IRPrintVisitor irPrintVisitor = IRPrintVisitor();
 
-
         //regAllocator
         IRRegisterAllocatorVisitor registerAllocator = IRRegisterAllocatorVisitor();
         registerAllocator.allocateRegisters(irGenVisitor.currIRProgram);
 
-        EmitterVisitor emitterVisitor = EmitterVisitor();
+        emitterVisitor = EmitterVisitor();
         emitterVisitor.emitInstructions(irGenVisitor.currIRProgram);
 
+        //TODO: make printing optional
         for (const auto& a : irGenVisitor.currIRProgram.IRFunctions) {
             std::cout<< a->functionName << ":" << std::endl;
             std::cout<< "Curr Offset: "<<a->astFunction->function_frame.currOffset << std::endl;
@@ -165,16 +163,48 @@ int main(int argc, char* argv[]) {
             std::cout << a << std::endl;
         }
 
-
-
-
-
-
     }
+    if (argc == 2) {
+        std::string outputName = argv[1];
+        outputName = outputName.substr(0, outputName.find_last_of('.')); //remove file extension
+        outputName += "_asm.s";
+
+        std::ofstream outputFile(outputName);
+
+
+        size_t line = 1;
+        for (const auto &a : emitterVisitor.finalInstructions) {
+            outputFile << a << std::endl;
+        }
+    }
+
+    if (argc == 3) {
+        std::string outputName = argv[2];
+        if (!endsWith(outputName, ".s")) {
+            outputName +=".s";
+        }
+        std::ofstream outputFile(outputName);
+        size_t line = 1;
+        for (const auto &a : emitterVisitor.finalInstructions) {
+            outputFile << a << std::endl;
+        }
+    }
+
+
 
 
     return 0;
 }
+
+
+bool endsWith(const std::string& str, const std::string& suffix) {
+    // Ensure the string is at least as long as the suffix to prevent out-of-range errors
+    if (str.size() < suffix.size()) {
+        return false;
+    }
+    return str.compare(str.size() - suffix.size(), suffix.size(), suffix) == 0;
+}
+
 
 
 

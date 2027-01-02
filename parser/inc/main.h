@@ -20,7 +20,7 @@
 std::vector<token> scanFileForTokens(const std::string& fileName);
 
 int main(int argc, char* argv[]);
-
+bool endsWith(const std::string& str, const std::string& suffix);
 
 
 
